@@ -48,7 +48,7 @@ static var BREEDS := {
 	"large_white": {"name": "Large White", "local": false, "from": "britain", "home": "Yorkshire, England", "brand": "Green Valley", "place": 0.8, "growth": 1.05, "eat": 1.00, "litter": 1.08, "meat": 1.00, "hardy": 0.95, "heat": 1.0, "cold": 0.0, "note": "Good at everything, best at nothing", "perk": "Calm in a crowd: a pen holds a quarter more of them"},
 	"landrace": {"name": "Landrace", "local": false, "from": "europe", "home": "Denmark", "brand": "Long Meadow", "gift": {"tech": 0.2}, "growth": 1.06, "eat": 0.98, "litter": 1.28, "meat": 1.05, "hardy": 0.70, "heat": -1.0, "cold": 3.0, "note": "Long body and big litters, but delicate", "perk": "Grows 20% faster in a modern barn or with climate control"},
 	"duroc": {"name": "Duroc", "local": false, "from": "far", "home": "United States", "brand": "Red Barn", "gift": {"sire_growth": 0.10}, "growth": 1.30, "eat": 1.14, "litter": 0.80, "meat": 1.10, "hardy": 1.02, "heat": 0.0, "cold": 0.0, "note": "Grows fastest, smaller litters", "perk": "Piglets with a Duroc father grow 10% faster"},
-	"ningxiang": {"name": "Ningxiang", "local": true, "from": "china", "home": "Hunan, China", "brand": "Silver Collar", "gift": {"rough": 1.0}, "dear": true, "growth": 0.80, "eat": 0.80, "litter": 1.15, "meat": 1.25, "hardy": 1.15, "heat": 2.0, "cold": 0.0, "note": "Black and white lard pig that eats almost anything", "perk": "Grows at full speed on cheap kitchen scraps"},
+	"ningxiang": {"name": "Ningxiang", "local": true, "from": "china", "home": "Hunan, China", "brand": "Silver Collar", "gift": {"rough": 1.0}, "dear": true, "growth": 0.80, "eat": 0.80, "litter": 1.15, "meat": 1.25, "hardy": 1.15, "heat": 2.0, "cold": 0.0, "note": "Black and white lard pig that eats almost anything", "perk": "Grows at full speed on the cheapest feed"},
 	"tongcheng": {"name": "Tongcheng", "local": true, "from": "china", "home": "Hubei, China", "brand": "Tea Hill", "gift": {"prrs": 0.8}, "growth": 0.84, "eat": 0.84, "litter": 1.13, "meat": 1.20, "hardy": 1.30, "heat": 2.0, "cold": 0.0, "note": "Good mothers and fine meat, but not a fast grower", "perk": "Hardly ever catches blue ear disease"},
 	"rongchang": {"name": "Rongchang", "local": true, "from": "china", "home": "Chongqing, China", "brand": "Panda Eye", "gift": {"bristle": 18.0}, "growth": 0.82, "eat": 0.82, "litter": 0.95, "meat": 1.18, "hardy": 1.15, "heat": 2.0, "cold": 0.0, "note": "White pig with black patches round the eyes", "perk": "Its bristles make fine brushes, and bring in extra money with every pig"},
 	"laiwu": {"name": "Laiwu", "local": true, "from": "china", "home": "Shandong, China", "brand": "Snowflake", "gift": {"marble": 0.2}, "dear": true, "growth": 0.74, "eat": 0.80, "litter": 1.10, "meat": 1.45, "hardy": 1.25, "heat": 0.0, "cold": -6.0, "note": "Black pig, known for very marbled pork", "perk": "In your own factory its meat sells for 20% more"},
@@ -75,7 +75,7 @@ static var PLANS := {
 	"large_white": {"level": "Medium", "name": "The big barn farm", "idea": "Large Whites stay calm in a crowd. Build a few big pens, fill them up, then turn them into modern barns.", "father": "duroc", "pens": 3, "size": [6, 5], "mothers": 6, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["barn", "line", "robot"], "vet": false, "sell": "Sign big contracts with supermarkets and exporters."},
 	"landrace": {"level": "Harder", "name": "The high-tech farm", "idea": "Landrace grow 20% faster in a modern barn, but fall ill easily. Go for technology and vaccines early.", "father": "duroc", "pens": 3, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["barn", "camera", "climate"], "vet": true, "sell": "Sign supermarket and export contracts."},
 	"duroc": {"level": "Medium", "name": "The quick-sale farm", "idea": "Duroc grow fastest. Buy half-grown pigs, sell them soon after and repeat. Keep only a couple of mothers.", "father": "duroc", "pens": 4, "size": [5, 4], "mothers": 3, "gear": [["grow", "fan"], ["grow", "latch"]], "tech": ["line", "forecast"], "vet": false, "sell": "Take short contracts with the butcher. You can always fill them in time."},
-	"ningxiang": {"level": "Easy start", "name": "The thrifty farm", "idea": "Feed is your biggest cost, and Ningxiang do well on the cheapest there is. Switch to kitchen scraps in Supplies.", "father": "duroc", "pens": 4, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["line", "robot"], "vet": false, "sell": "Sign ham contracts, and sell the rest at the market."},
+	"ningxiang": {"level": "Easy start", "name": "The thrifty farm", "idea": "Feed is your biggest cost, and Ningxiang do well on the cheapest there is. Choose the cheap recipe in Feed, and add sweet potato.", "father": "duroc", "pens": 4, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["line", "robot"], "vet": false, "sell": "Sign ham contracts, and sell the rest at the market."},
 	"tongcheng": {"level": "Easy start", "name": "The healthy farm", "idea": "Blue ear disease, the illness farmers fear most after swine fever, hardly touches them. Save on vaccines and raise big litters.", "father": "duroc", "pens": 4, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["line", "barn"], "vet": false, "sell": "Sign ham and supermarket contracts."},
 	"rongchang": {"level": "Easy start", "name": "The brush farm", "idea": "Every pig you sell brings bristle money too, whatever pork costs. Many pigs, sold often, suit you best.", "father": "duroc", "pens": 4, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["line", "robot"], "vet": false, "sell": "Sell a few pigs every few minutes. Do not wait for the perfect price."},
 	"laiwu": {"level": "Medium", "name": "The marbled pork farm", "idea": "Laiwu grow slowly, but cooks pay well for the marbling. Aim for your own meat factory, where they earn 20% more.", "father": "laiwu", "pens": 4, "size": [5, 4], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "ball"]], "tech": ["genes", "robot"], "vet": false, "sell": "Sign ham and restaurant contracts."},
@@ -188,11 +188,6 @@ static var TECH := {
 }
 
 ## ---- Business
-static var SUPPLIERS := {
-	"scraps": {"name": "Kitchen scraps", "price": 10, "growth": 0.90, "risk": 1.25, "text": "Cheap. Pigs grow 10% slower and fall ill a little more often."},
-	"mill": {"name": "Village mill", "price": 14, "growth": 1.00, "risk": 1.00, "text": "Good plain feed."},
-	"factory": {"name": "Factory feed", "price": 18, "growth": 1.10, "risk": 0.95, "text": "Dearer. Pigs grow 10% faster."},
-}
 static var DIETS := {
 	"fast": {"name": "Grow fast", "growth": 1.12, "eat": 1.32, "text": "12% faster growth for a third more feed"},
 	"normal": {"name": "Normal", "growth": 1.0, "eat": 1.0, "text": "Plain and steady"},
@@ -239,6 +234,12 @@ static var ILLS := {
 	"edema": {"name": "Oedema disease", "short": "oedema", "drain": 0.38, "spread": 0.4, "text": "Strikes the strongest young pigs soon after weaning, often on rich feed. Swollen eyelids and a drunken walk. It can kill quickly, so treat it at once."},
 	"dysentery": {"name": "Swine dysentery", "short": "dysentery", "drain": 0.29, "spread": 1.5, "text": "Bloody diarrhoea and weight loss. It spreads through muck and dirty boots. None of the vaccines here cover it, so clean pens are the protection."},
 	"wound": {"name": "Infected wound", "short": "wound", "drain": 0.20, "spread": 0.0, "text": "Follows an operation now and then, more often in a dirty pen. Penicillin clears it up."},
+	"ped": {"name": "Piglet diarrhoea", "short": "piglet diarrhoea", "drain": 0.10, "spread": 0.0, "text": "Porcine epidemic diarrhoea, a virus. Watery diarrhoea in pigs of every age. Older pigs are well within a week, but newborns dry out, and most of them die. Water with salts saves some. Close the birth barn at once."},
+	"fmd": {"name": "Foot-and-mouth disease", "short": "foot-and-mouth", "drain": 0.12, "spread": 0.0, "text": "Blisters on the snout and feet. The whole pen goes lame at once and does not want to stand. There is no treatment, and the law says it must be reported. It is harmless to people."},
+	"flu": {"name": "Swine flu", "short": "flu", "drain": 0.06, "spread": 0.0, "text": "Fever, a hard cough, and a whole barn lying down within days. Nearly every pig is well again after a week of rest. No drug kills the virus. They lose time, so they sell later."},
+	"pcv": {"name": "Circovirus", "short": "circovirus", "drain": 0.10, "spread": 0.5, "text": "Growing pigs turn pale and thin while the others grow on. Some die, and some stay small. No drug helps. One jab as a piglet prevents nearly all of it."},
+	"parvo": {"name": "Parvovirus", "short": "parvovirus", "drain": 0.0, "spread": 0.0, "text": "The mother looks well, but part of her litter is lost before birth. It mostly hits first-time mothers. There is no treatment, only a vaccine before she goes to a father."},
+	"worms": {"name": "Worms and mange", "short": "worms", "drain": 0.0, "spread": 0.0, "text": "Roundworms inside, mites on the skin. Pigs scratch and rub, and up to an eighth of their growth is lost. Nobody dies, so it is easy to miss. Treat the whole pen at once."},
 	"asf": {"name": "African swine fever", "short": "swine fever", "drain": 1.1, "spread": 0.0, "text": "High fever, dark red ears and belly, no appetite. Nearly every pig that catches it dies, and there is no cure. It is harmless to people. It only comes during an outbreak."},
 }
 ## What the made-up illnesses of older saves have become.
@@ -363,7 +364,7 @@ static var TIPS := {
 	"order": "The butcher has placed a festival order. Sell enough healthy pigs before it ends and you earn a bonus.",
 	"broke": "Running out of money? Open Money to borrow from the bank. You pay it back from later sales.",
 	"tab": "You were short of cash, so the mill let you pay for this feed later. It takes a quarter of each sale until you are even.",
-	"hungry": "The feed store is nearly empty. Order more in Supplies, or let Autopilot do it.",
+	"hungry": "The feed store is nearly empty. Order more in Feed, or let Autopilot do it.",
 	"full": "Piglets are old enough to leave their mother, but every growing pen is full. Sell pigs or build another pen.",
 	"plague": "African swine fever has been found nearby, and nothing cures it. Open Care to see the ways it can get in, and close them before it arrives.",
 	"plague_here": "African swine fever is on your farm. It hides for a few days before you can see it. Test the pen to find most of the hidden cases, or clear the whole pen to stop it there for certain.",
@@ -503,7 +504,7 @@ static var LINES := {
 	"large_white": {"level": "Easy start", "name": "The volume line", "crates": 6, "birth": [5, 6], "idea": "Large Whites are calm in a crowd, and a barn holds more of them than of any other breed. Build big and fill every place.", "ai": ["ears", "scale", "camera", "feedai"]},
 	"landrace": {"level": "Easy start", "name": "The high-tech line", "crates": 6, "birth": [5, 6], "idea": "Landrace grow 20% faster in a modern barn, but fall ill easily. Buy microphones, cameras and air filters first.", "ai": ["ears", "camera", "scale", "feedai"], "filter": true},
 	"duroc": {"level": "Medium", "name": "The fast line", "crates": 8, "birth": [9, 4], "idea": "Duroc grow fastest but have small litters. Keep more mothers, and buy in young pigs whenever a barn stands empty.", "ai": ["scale", "feedai", "ears", "camera"], "most": 3, "groups": 5},
-	"ningxiang": {"level": "Easy start", "name": "The thrifty line", "crates": 6, "birth": [5, 6], "idea": "Ningxiang grow as fast on kitchen scraps as on good feed. Use Duroc fathers, and choose scraps in Supplies.", "ai": ["scale", "feedai", "camera", "ears"], "father": "duroc"},
+	"ningxiang": {"level": "Easy start", "name": "The thrifty line", "crates": 6, "birth": [5, 6], "idea": "Ningxiang grow as fast on cheap feed as on rich feed. Use Duroc fathers, and choose the cheap recipe in Feed.", "ai": ["scale", "feedai", "camera", "ears"], "father": "duroc"},
 	"tongcheng": {"level": "Easy start", "name": "The healthy line", "crates": 6, "birth": [5, 6], "idea": "Blue ear disease is what empties big barns, and Tongcheng hardly catch it. Leave the microphones for later.", "ai": ["scale", "feedai", "camera", "ears"]},
 	"rongchang": {"level": "Easy start", "name": "The brush line", "crates": 6, "birth": [5, 6], "idea": "Bristle money comes with every pig, so keep the groups moving and never leave a barn empty.", "ai": ["scale", "feedai", "ears", "camera"]},
 	"laiwu": {"level": "Medium", "name": "The marbled line", "crates": 6, "birth": [5, 6], "idea": "Use Duroc fathers to grow faster and keep half of the marbling. Your own factory is where it pays.", "ai": ["ears", "scale", "camera", "feedai"], "father": "duroc", "finish": 3, "most": 5, "groups": 5},
@@ -561,7 +562,7 @@ static var STEPS_MODERN := [
 ## meloxicam, which is the European label (5 days). What a real vet picks depends on the case; here each disease has one drug that fits it.
 const CURES := {
 	"prrs": ["meloxicam", 5.0], "pneumonia": ["florfenicol", 14.0], "erysipelas": ["penicillin", 0.0], "edema": ["enrofloxacin", 10.0],
-	"dysentery": ["lincomycin", 2.0], "wound": ["penicillin", 0.0],
+	"dysentery": ["lincomycin", 2.0], "wound": ["penicillin", 0.0], "ped": ["water with salts", 0.0],
 }
 static var CURE_WAYS := {
 	"right": {"name": "The right drug", "price": 16, "text": "$16 a dose. It works, and most pigs can be sold again within two weeks."},

@@ -18,14 +18,14 @@ func call_now() -> Dictionary: return s.ring.now
 func _fever_near() -> bool: return s.care.shut or not s.care.plague.is_empty()
 func _own_pigs(from := 0.0) -> Array: return s.pigs.filter(func(p): return p.kind == "pig" and not guest(p) and not p.mum and not p.sale and not p.away and not p.out and p.ill == "" and weight(p) >= from)
 func _idle_helper():
-	var best = null; for w in s.staff: if not w.you and not w.has("vet") and w.get("lent", 0.0) <= s.t and w.get("apart", 0.0) <= s.t and (best == null or w.busy < best.busy): best = w
+	var best = null; for w in s.staff: if not w.you and not w.has("vet") and not off_sick(w) and w.get("lent", 0.0) <= s.t and w.get("apart", 0.0) <= s.t and (best == null or w.busy < best.busy): best = w
 	return best
 ## Who has a reason to ring. Gives the facts of the call, or nothing.
 func _ring(k: String) -> Dictionary:
 	var big: bool = s.mode == "modern"; var pigs := herd()
 	match k:
 		"brewer":
-			var n := mini(int(store_max() - s.sacks), clampi(int(pigs * 0.5), 15, 120)); if n >= 12: return {"n": n, "cost": maxi(20, int(n * sack_price() * 0.35)), "few": maxi(5, n / 6)}
+			var n := mini(room_in_store(), clampi(int(pigs * 0.5), 15, 120)); if n >= 12: return {"n": n, "cost": maxi(20, int(n * sack_price() * 0.35)), "few": maxi(5, n / 6)}
 		"wedding": if _own_pigs(60.0).size() >= 3 and not s.deals.any(func(d): return d.buyer == "wedding"): var o := _offer("wedding", 100, _dear()); o.want = 3; o.days = 60.0; return {"deal": o}
 		"school": if pigs >= 6 and not _fever_near(): return {"cash": 70 if big else 35}
 		"melon": if pigs >= 10 and not has_permit("green"): return {"cash": clampi(int(pigs * 0.9), 25, 380)}
@@ -127,7 +127,7 @@ func answer_call(key: String) -> String:
 			var w = _idle_helper(); if w == null: w = s.staff[0]
 			_drop_job(w); w.lent = s.t + 150.0; w.path = []; w.goal = null; got = c.cash; rival("hill").like = minf(1.0, rival("hill").like + 0.06); words = T("%s is on the way to Crooked Hill") % w.name
 		"student:yes":
-			var n := 0; for p in s.pigs: if n < c.n and p.ill and p.ill != "asf" and not p.hid: p.ill = ""; p.ill_t = 0.0; p.hp = maxf(p.hp, 70.0); p.safe = s.t + 60.0; n += 1
+			var n := 0; for p in s.pigs: if n < c.n and p.ill and not p.ill in ["asf", "fmd"] and not p.hid: p.ill = ""; p.ill_t = 0.0; p.dies = false; p.hp = maxf(p.hp, 70.0); p.safe = s.t + 60.0; n += 1
 			_contact("visitor"); words = T("%d pigs are better, and so is the student") % n
 		"student:teach": got = c.cash; _rep(1.0); words = T("Thirty students now know which end bites")
 		"cover:yes": _pay(c.cost, "care"); g.cover = s.t + 600.0; words = T("Your pigs are insured for ten minutes")
@@ -142,6 +142,9 @@ func answer_call(key: String) -> String:
 	return ""
 func _moods(n: float) -> void: for p in s.pigs: p.mood = clampf(p.mood + n, 0.0, 1.0)
 func growth_rate(p, r) -> float: return super(p, r) * (s.ring.slow.k if s.get("ring", {}).get("slow", {}) else 1.0)
+func catch_up(seconds: float) -> Dictionary:
+	var was: float = s.t; var on := covered(); var out := super(seconds); if on: s.ring.cover += s.t - was
+	return out
 func covered() -> bool: return s.ring.cover > s.t
 func _lose(p, piglet := false) -> void:
 	if covered() and not guest(p) and not p.has("gone") and not p.mum and not piglet:
@@ -184,7 +187,7 @@ func moves() -> Array:
 	if s.ring.now: add.call("ring", 0.0, T("The phone is ringing"), T("%s. One answer costs nothing.") % ring_who(s.ring.now), 0, [], "call")
 	# Pigs to sell, promises to make, mothers who wait
 	var ripe: Array = s.pigs.filter(func(p): return ready(p) and not p.sale)
-	if ripe.size() >= 2 and s.auto.sell == "off": add.call("sell", 1.0, T("Sell %d pigs") % ripe.size(), T("They are ready, and eat every day they stay."), 0, ["sell"], "", "", "+" + _money(ripe.reduce(func(n, p): return n + price(p), 0)))
+	if ripe.size() >= 2 and s.auto.sell == "off": add.call("sell", 1.0, T("Sell %d pigs") % ripe.size(), T("They are ready, and eat every day they stay."), 0, ["sell"], "", stopped(), "+" + _money(ripe.reduce(func(n, p): return n + price(p), 0)))
 	if s.deals.size() < D.MAX_DEALS and not s.auto.sign: for i in s.offers.size(): var o = s.offers[i]; if o.price >= s.market.price * 0.97 and deal_forecast(o) >= o.want: add.call("deal", 2.0, T("Sign a contract: %s") % D.BUYERS[o.buyer].name, T("%d pigs at $%.2f a kilo. You will have them in time.") % [o.want, o.price], 0, ["deal", o.id], "", "", T("%d%% more than today") % roundi((o.price / s.market.price - 1.0) * 100.0) if o.price > s.market.price * 1.03 else ""); break
 	var wait: Array = s.pigs.filter(func(p): return p.kind == "sow" and p.st == "ready" and p.order.is_empty() and p.ill == "" and not p.away)
 	if wait and s.auto.mate == "off": add.call("mate", 2.5, T("Find a father for %d mother%s") % [wait.size(), "" if wait.size() == 1 else T("s")], T("Every day they wait is a litter later."), mate_cost(best_father(b), false), [], "mate")
@@ -196,7 +199,7 @@ func moves() -> Array:
 		var r: Dictionary = rooms[0]; var n := space_for(r, b); var bill: float = stock_cost(b, D.PRICE_YOUNG) * n; var few := maxi(4, mini(8, n)) if r.kind == "grow" else n; bill = stock_cost(b, D.PRICE_YOUNG) * few
 		add.call("group", 3.0 if s.money > bill + burn() * 3.0 else 6.0, T("Fill your empty barn with %d young pigs") % few if r.kind == "finish" else T("Buy %d young pigs for an empty pen") % few, T("Ready to sell in about 9 minutes."), bill, ["group", r.id, few], "", _closed(few))
 		if s.raise.offers:
-			var o = s.raise.offers[-1] if s.money < bill else s.raise.offers[0]; add.call("raise", 3.4 if s.money > bill + burn() * 3.0 else 1.4, T("Raise %d pigs for %s") % [raise_n(o, r), rival_name(o.k)], T("They bring pigs and feed. Ready in about %d minutes, and it costs you nothing.") % ceili(raise_secs(o, r) / 60.0), 0, ["raise", o.id, r.id], "raise", _closed(1), T("%s now, %s in all") % [_money(raise_first(o, r)), _money(raise_fee(o, r))])
+			var o = s.raise.offers[-1] if s.money < bill else s.raise.offers[0]; add.call("raise", 3.4 if s.money > bill + burn() * 3.0 else 1.4, T("Raise %d pigs for %s") % [raise_n(o, r), rival_name(o.k)], T("They bring pigs and feed. Ready in about %d minutes, and it costs you nothing.") % ceili(raise_secs(o, r) / 60.0), 0, ["raise", o.id, r.id], "raise", _closed(raise_n(o, r)), T("%s now, %s in all") % [_money(raise_first(o, r)), _money(raise_fee(o, r))])
 	# The farm plan
 	var list := plan_steps(); var full := false
 	for i in list.size():
@@ -228,6 +231,8 @@ func moves() -> Array:
 		if pick: add.call("tech", 6.4, T("Research %s") % low(D.TECH[pick].name), D.TECH[pick].text, D.TECH[pick].cost, ["tech", pick], "tech")
 	if plot_open() and not s.plant.open and s.plant.check <= 0.0: add.call("plant", 6.0, T("Open your own meat factory"), T("A pig then brings more than it does alive."), plant_start_cost(), ["plant"], "plant")
 	if firm_open() and not s.co.own: add.call("company", 6.1, T("Found a pig company"), T("Six-storey buildings, in every province."), D.HQ[0].cost, [], "company")
+	# What the pigs eat
+	if not s.auto.mix: for a in feed_advice().slice(0, 1): add.call("feed", 4.2 if advice_cost(a) == 0.0 else 5.4, advice_text(a), T("Worth about %s a month.") % _money(a.save), advice_cost(a), ["feed", a], "feed")
 	# When the purse is empty
 	if tight() and loan_room() >= 500: add.call("loan", 1.5, T("Borrow %s from the bank") % _money(loan_need()), T("The money runs out before your pigs are ready. You pay it back out of what you sell."), 0, ["loan"], "money")
 	# Whoever can pay for nothing at all can still work for somebody else
@@ -250,6 +255,8 @@ func _plan_waits(q: Dictionary) -> bool:
 		"upgrade": return not s.rooms.any(func(r): return r.kind == q.arg and r.level == 1 and (next_level(r).tech == "" or s.tech.has(next_level(r).tech)))
 		"gear": return D.ITEMS[q.arg[1]].has("tech") and not s.tech.has(D.ITEMS[q.arg[1]].tech)
 		"hire": return s.applicants.is_empty()
+		"pigs", "group", "mothers": return _closed(1) != ""      # nobody brings pigs to a closed farm
+		"sow": return _closed(1) != "" and rooms_of("mother").any(func(r): return space(r) > 0)
 		"surgeon": return s.vet.doctors.is_empty()
 		"room": return D.ROOMS[q.arg[0]].has("tech") and not s.tech.has(D.ROOMS[q.arg[0]].tech)
 	return false
@@ -280,6 +287,7 @@ func do_move(m: Dictionary) -> String:
 		"tech": return research(a[1])
 		"plant": return start_plant()
 		"loan": return borrow(loan_need())
+		"feed": return take_advice(a[1])
 		"lend": return _lend()
 		"hire": return _hire_best()
 		"permit":

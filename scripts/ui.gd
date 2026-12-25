@@ -209,17 +209,7 @@ func open_person(id: int) -> void:
 		for t in [["feed", T("Feeding")], ["clean", T("Cleaning")], ["care", T("Pig care")]]: var b := button(t[1], func(): ok(farm.train(id, t[0]), "chime"), "soft", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.disabled = w[t[0]] >= 1.6; h.add_child(b)
 		add(button(T("Let go"), func(): if ok(farm.fire(id)): open_people(), "red")), func(): return "gone" if main.farm.person(id) == null else "%d%s%.1f%.1f%.1f%s%s" % [w.home, w.role, w.feed, w.clean, w.care, main.farm.s.auto.me, main.farm.s.pay])
 	sel_person = id
-func open_supplies() -> void:
-	_open(T("Supplies"), func():
-		var farm = main.farm; head(T("Feed")); add(meter(T("In store"), func(): return farm.s.sacks / maxf(1.0, farm.store_max()), YEL, 0.15)); switch(T("Order feed by itself"), T("More comes before the store runs out."), "feed"); var h := row(6); add(h)
-		for n in [20, 50, 100]: var b := button(T("%d for %s|sacks") % [n, cash(n * farm.sack_price())], func(): if ok(farm.order_feed(n), "coin"): note(T("Feed is on its way")), "main", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
-		say(T("Each growing pig eats about %d sacks before market.") % maxi(2, roundi(5.0 * pow(farm.main_size(), 0.68))), DIM, 13); head(T("Where you buy feed"))
-		for k in D.SUPPLIERS: var q = D.SUPPLIERS[k]; var on: bool = farm.s.supplier == k; var c := card(Color("f3ead0") if on else SOFT); var hh := row(8); c.add_child(hh); var v := col(0); hh.add_child(v); v.add_child(text(T("%s, $%d a sack") % [q.name, q.price], 15, INK, true, true)); v.add_child(text(q.text, 13, DIM, false, true)); hh.add_child(text(T("Chosen"), 14, GREEN, true) if on else button(T("Choose"), func(): farm.s.supplier = k; main.sound.play("click"); refresh(), "soft", 13)); add(c)
-		head(T("Medicine")); switch(T("Buy medicine by itself"), T("Keeps a few doses in the chest."), "meds"); var h2 := row(6); add(h2)
-		for n in [3, 10]: var b := button(T("%d for %s|doses") % [n, cash(n * farm.med_price())], func(): ok(farm.buy_meds(n), "coin"), "main", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(b)
-		head(T("Diseases to look out for"))
-		for i in D.ILLS: var v := col(0); v.add_child(text(D.ILLS[i].name, 15, INK, true)); v.add_child(text(D.ILLS[i].text, 13, DIM, false, true)); add(v)
-		say(T("Which drug your team uses is a choice in Medicine."), DIM, 13); add(button(T("Open Medicine"), Callable(self, "open_vet"), "soft", 13)), func(): return "%s%s%s%s%.1f" % [main.farm.s.vet.cure, main.farm.s.supplier, main.farm.s.auto.feed, main.farm.s.auto.meds, main.farm.sack_price()])
+func open_supplies() -> void: pass      # feedui.gd
 var _shop := "market"
 func open_sell() -> void:
 	_open(T("Sell pigs"), func():
@@ -327,7 +317,7 @@ func open_room(id: int) -> void:
 		var here: Array = farm.adults_in(id)
 		if r.kind == "grow": add(text(T("%d of %d places taken") % [here.size(), farm.capacity(r)], 15, DIM))
 		add(meter(T("Trough"), func(): return r.trough / farm.trough_max(r), YEL, 0.25)); add(meter(T("Clean floor"), func(): return 1.0 - farm.dirt(r), Color("86b3ba"), 0.45)); climate_row(r); call("room_care", r)
-		if r.kind == "grow": head(T("Diet")); add(choice(D.DIETS.keys().map(func(k): return [k, D.DIETS[k].name]), r.diet, func(k): r.diet = k; main.sound.play("click"); refresh())); say(D.DIETS[r.diet].text + T("."), DIM, 13)
+		if r.kind == "grow": head(T("How much feed")); add(choice(D.DIETS.keys().map(func(k): return [k, D.DIETS[k].name]), r.diet, func(k): r.diet = k; main.sound.play("click"); refresh())); say(D.DIETS[r.diet].text + T("."), DIM, 13)
 		if not here.is_empty(): add(meter(T("Health"), func(): var l: Array = farm.adults_in(id); return l.reduce(func(n, p): return n + p.hp, 0.0) / maxf(1, l.size()) / 100.0, GREEN, 0.6)); add(meter(T("Happiness"), func(): var l: Array = farm.adults_in(id); return l.reduce(func(n, p): return n + p.mood, 0.0) / maxf(1, l.size()), PINK, 0.35))
 		var sow = null; for p in here: if p.kind == "sow": sow = p
 		if sow: _sow(sow)
@@ -403,7 +393,7 @@ func _dialog(title_text: String, lines: Array, buttons: Array) -> void:
 	var h := row(10); v.add_child(h)
 	for b in buttons: var bt := button(b[0], func(): _clear(); b[1].call(), b[2] if b.size() > 2 else "main", 17); bt.custom_minimum_size = Vector2(120, 46); h.add_child(bt)
 func help() -> void:
-	_dialog(T("How to play"), [T("Your team finds work by itself. Click a sign over a pen to have that job done first."), T("Open Care to see how your pigs live and how to keep African swine fever out."), T("Not sure what to build? Open Plan. Too much to do? Open Autopilot."), T("Pick up anyone with the mouse and drop them in a pen to have them work there first."), T("Move the view with W A S D, two fingers, or by dragging the land. Zoom with the wheel or a pinch. Q and E turn the view."), T("R turns a gate while building. Hold Shift to build another. Space pauses."), T("On a modern farm, pigs move from barn to barn as one group. Open Control to see what every barn is waiting for."), T("After your first goal you can open a meat factory down the road, and sell sausage, bacon and ham."), T("Later, found a pig company in Company. The buttons at the top take you to your farm, every site and the map."), T("The farm saves itself. Pigs keep growing while you are away, and none of them die.")], [[T("Got it"), func(): pass], [T("What the signs mean"), legend, "soft"], [T("Save and go to the start screen"), func(): main.save(); main.playing = false; close(); title(true), "soft"], [Lang.NAMES["en" if Lang.code == "zh" else "zh"], func(): main.language("en" if Lang.code == "zh" else "zh"), "soft"]])
+	_dialog(T("How to play"), [T("Your team finds work by itself. Click a sign over a pen to have that job done first."), T("Open Care to see how your pigs live and how to keep African swine fever out."), T("Not sure what to build? Open Plan. Too much to do? Open Autopilot."), T("Pigs are ill? Health view, or H, shows who is catching, who could catch it, and where the risk is."), T("Pick up anyone with the mouse and drop them in a pen to have them work there first."), T("Move the view with W A S D, two fingers, or by dragging the land. Zoom with the wheel or a pinch. Q and E turn the view."), T("R turns a gate while building. Hold Shift to build another. Space pauses."), T("On a modern farm, pigs move from barn to barn as one group. Open Control to see what every barn is waiting for."), T("After your first goal you can open a meat factory down the road, and sell sausage, bacon and ham."), T("Later, found a pig company in Company. The buttons at the top take you to your farm, every site and the map."), T("The farm saves itself. Pigs keep growing while you are away, and none of them die.")], [[T("Got it"), func(): pass], [T("What the signs mean"), legend, "soft"], [T("Save and go to the start screen"), func(): main.save(); main.playing = false; close(); title(true), "soft"], [Lang.NAMES["en" if Lang.code == "zh" else "zh"], func(): main.language("en" if Lang.code == "zh" else "zh"), "soft"]])
 func legend() -> void:
 	_dialog(T("What the signs mean"), [], [[T("Got it"), func(): pass]])
 	var box: Node = _over.get_child(1).get_child(0).get_child(0); box.get_parent().custom_minimum_size.x = 1130; var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 22); g.add_theme_constant_override("v_separation", 5)
@@ -459,6 +449,7 @@ func title(saved: bool) -> void:
 	var m := row(10); b.add_child(m); m.add_child(text(T("How do you want to play?"), 16, INK, true)); m.add_child(choice([[false, T("I run the farm")], [true, T("Run it for me")]], _easy, func(x): _easy = x; title(saved))); m.add_child(text(T("Your team builds, hires, breeds and sells. You can step in at any time.") if _easy else T("You make the decisions. Your team does the daily work."), 14, DIM, false, true))
 	var h := row(10); h.alignment = BoxContainer.ALIGNMENT_END; b.add_child(h)
 	for k in Lang.NAMES: var lb := button(Lang.NAMES[k], func(): main.language(k), "on" if k == Lang.code else "soft", 15); lb.custom_minimum_size = Vector2(88, 50); h.add_child(lb)
+	var mb := _square("music" if main.music.on else "nomusic", func(): main.music.flip(); title(saved), 50, SOFT, INK); mb.tooltip_text = T("Music on or off"); h.add_child(mb)
 	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(gap)
 	if saved: var r := button(T("Continue my farm"), func(): _clear(); main.resume(), "green", 18); r.custom_minimum_size = Vector2(210, 50); h.add_child(r)
 	var go := button(T("Start with %s") % q.name, func(): _begin(saved), "main", 18); go.custom_minimum_size = Vector2(260, 50); h.add_child(go)

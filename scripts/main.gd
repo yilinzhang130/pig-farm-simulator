@@ -12,15 +12,19 @@ const Ui = preload("res://scripts/firmui.gd")
 const Vet = preload("res://scripts/vetlook.gd")
 const Plant = preload("res://scripts/plantlook.gd")
 const Sound = preload("res://scripts/sound.gd")
+const Music = preload("res://scripts/music.gd")
 const Boards = preload("res://scripts/rivallook.gd")
 const Firm = preload("res://scripts/companylook.gd")
+const Spread = preload("res://scripts/spreadlook.gd")
 var save_path := "user://farm.save"
 
 var farm = Farm.new()
 var ui
 var sound
+var music
 var plant
 var firm                      # the company: its sites and the map
+var spread                    # illness, drawn on the ground
 var cam: Camera3D
 var focus := Vector3(13, 0, 12)
 var yaw := 0.0
@@ -47,11 +51,12 @@ var _hidden_at := 0.0
 func _ready() -> void:
 	var to := Lang.saved(); for a in OS.get_cmdline_user_args(): if a.begins_with("--lang="): to = a.trim_prefix("--lang=")
 	Lang.use(to)
-	Scenery.build(self); plant = Plant.new(); plant.farm = farm; add_child(plant); firm = Firm.new(); firm.farm = farm; firm.visible = false; add_child(firm); get_viewport().size_changed.connect(_sharpness); _sharpness()
+	Scenery.build(self); plant = Plant.new(); plant.farm = farm; add_child(plant); spread = Spread.new(); spread.main = self; add_child(spread); firm = Firm.new(); firm.farm = farm; firm.visible = false; add_child(firm); get_viewport().size_changed.connect(_sharpness); _sharpness()
 	cam = Camera3D.new(); cam.fov = 26.0; cam.far = 400.0; add_child(cam)
 	ghost = Node3D.new(); add_child(ghost)
 	var t := TorusMesh.new(); t.inner_radius = 0.485; t.outer_radius = 0.515; ring = M.part(self, t, Vector3(0, 0.08, 0), M.mat(Color("f0c24a"), 0.5, 0.9)); ring.visible = false
 	sound = Sound.new(); sound.firm = firm; add_child(sound); firm.noise.connect(func(what: String, where: Vector3, loud: float): sound.at(what, where.x, where.z, loud))
+	music = Music.new(); add_child(music)
 	farm.event.connect(_on_event)
 	farm.new_farm("large_white", 3)
 	ui = Ui.new(); ui.main = self; add_child(ui); Barn.font = ui.bold
@@ -66,7 +71,7 @@ func _ready() -> void:
 func language(to: String) -> void:
 	save(); playing = false; Lang.use(to, true); get_tree().reload_current_scene()
 func start(breed: String, easy := false, kind := "village") -> void:
-	farm.new_farm(breed, 0, kind); for k in ["new_v4", "new_v5", "new_v6", "new_v7", "new_v8", "new_land"]: farm.s.tips[k] = true
+	farm.new_farm(breed, 0, kind); for k in ["new_v4", "new_v5", "new_v6", "new_v7", "new_v8", "new_feed", "new_land", "new_move"]: farm.s.tips[k] = true
 	_begin()
 	if easy: farm.run_all(true); ui.note(T("Autopilot is running your farm. Watch it grow, and step in whenever you like."))
 	else: ui.note(T("Welcome to your farm. Start with the job at the top left."))
@@ -94,9 +99,16 @@ func resume() -> void:
 	elif farm.came_from < 10: ui.whats_new_rivals()
 	ui.reading = farm.came_from < 10
 	if farm.came_from < 9: ui.also_rivals()
-	if farm.came_from >= 10 and not farm.s.co.home.asked and farm.why_not_hand_over() == "": ui.whats_new_firm(); ui.reading = true
-	elif farm.came_from >= 10 and not farm.s.tips.has("new_land"): ui.whats_new_land(); ui.reading = true
-	farm.s.tips.new_land = true
+	news = []; var chief: bool = farm.came_from >= 10 and not farm.s.co.home.asked and farm.why_not_hand_over() == ""      # a company owner hears about managers, not about small farms
+	for k in [["new_firm", ui.whats_new_firm], ["new_feed", ui.whats_new_feed], ["new_land", ui.whats_new_land], ["new_move", ui.whats_new_move]]:
+		if chief if k[0] == "new_firm" else farm.came_from >= 10 and not farm.s.tips.has(k[0]) and not (chief and k[0] in ["new_land", "new_move"]): news.append(k)
+		if k[0] != "new_firm": farm.s.tips[k[0]] = true
+	_tell_news()
+## One piece of news at a time. The next waits until the first is read and no menu is open.
+var news := []
+func _tell_news() -> void:
+	if news.is_empty() or ui.reading or ui._over.get_child_count() > 0 or ui._panel.visible: return
+	news.pop_front()[1].call(); ui.reading = true
 func _begin() -> void:
 	playing = true; paused = false; go("farm"); Scenery.modern(farm.s.mode == "modern"); redraw(); focus = Vector3(11, 0, 13); far = 31.0
 	if farm.home_run(): ui.see(ui.biggest())         # the company comes first
@@ -117,15 +129,16 @@ func redraw() -> void:
 
 # ---------------------------------------------------------------- every frame
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.25)
+	dt = minf(dt, 0.25); music.live(dt, playing, paused or not sound.on)
+	if playing and news: _tell_news()
 	if playing and not paused and not ui.reading: farm.tick(dt)
 	elif not playing: yaw += dt * 0.02
 	_camera(dt); _watch(dt)
 	for z in Scenery.live(farm, 0.0 if paused else dt, _focus): if playing: sound.play(z, -3.0 if z == "bang" else 0.0)
 	sound.live(farm, dt, _focus, _far, Scenery.now.rain, paused or not playing)
 	if playing: _save_t += dt; if _save_t > 10.0: _save_t = 0.0; save()
-	_show_boards(dt); firm.live(0.0 if paused else dt); if firm.place != "farm": return      # the farm goes on, but nobody is looking
-	_show_rooms(); _show_showers(dt); _show_pigs(dt); _show_people(dt); plant.live(0.0 if paused else dt, _focus, _far); plant.after(0.0 if paused else dt); _show_lorries(dt); _show_ghost()
+	_show_boards(dt); firm.live(0.0 if paused else dt); spread.visible = firm.place == "farm"; if firm.place != "farm": return      # the farm goes on, but nobody is looking
+	_show_rooms(); _show_showers(dt); _show_pigs(dt); _show_people(dt); spread.live(ui.health); plant.live(0.0 if paused else dt, _focus, _far); plant.after(0.0 if paused else dt); _show_lorries(dt); _show_ghost()
 ## A sound from a building of the site you are looking at.
 func _firm_sound(what: String, sid: int, uid: int, loud: float) -> void:
 	if firm.place != "site" or firm.sid != sid or not firm.units.has(uid): return
@@ -309,7 +322,13 @@ func _show_pigs(dt: float) -> void:
 			"erysipelas": mark.x = 2.0; look.x += 0.15 * (1.0 - lie)                                          # red diamonds
 			"edema": look.z *= 1.13; look.y += sin(t * 1.3 + p.id) * 0.25; tilt.rotation.z += sin(t * 1.9 + p.id) * 0.10 * (1.0 - lie); tilt.position.x += sin(t * 1.9 + p.id) * 0.03   # swollen head, drunken sway
 			"dysentery": mark.x = 4.0; body.x *= 0.88; body.y *= 0.95; look.x += 0.14 * (1.0 - lie); body.w = 0.0       # thin, soiled
+			"ped": mark.x = 4.0; body.x *= 0.90; look.x += 0.18 * (1.0 - lie); tilt.position.x += sin(t * 31.0 + p.id) * 0.006      # soiled, shivering
+			"fmd": mark.x = 6.0; look.x += 0.20 * (1.0 - lie); var sore := maxf(0.0, sin(t * 2.4 + p.id)) * (1.0 - lie); leg[p.id % 2] -= 0.55 * sore; knee[p.id % 2] += 1.0 * sore      # blisters, and a foot it does not want to put down
+			"flu": look.x += 0.24 * (1.0 - lie); var cough := smoothstep(0.55, 0.8, sin(t * 1.1 + p.id)) * maxf(0.0, sin(t * 13.0)); look.x += cough * 0.30; body.y += cough * 0.07; tilt.position.y += cough * 0.014; body.x += sin(t * 6.0 + p.id) * 0.020      # fever, a barking cough, lying in a heap
+			"pcv": mark.x = 5.0; body.x *= 0.78; body.y *= 0.93; look.z *= 1.10; look.x += 0.10 * (1.0 - lie)      # pale and thin, with a head too big for it
+			"": if p.get("thin", false): mark.x = 5.0; body.x *= 0.86
 			"asf": mark.x = 3.0; look.x += 0.42 * (1.0 - lie); body.x += sin(t * 6.0 + p.id) * 0.02; tilt.rotation.z += sin(t * 1.2 + p.id) * 0.03   # dark red ears and belly, too weak to lift the head
+		if mark.x == 0.0 and farm.itchy(p): mark.x = 7.0; var rub := smoothstep(0.2, 0.5, sin(t * 0.7 + p.id * 1.3)) * (1.0 - lie); tilt.position.x += sin(t * 15.0) * 0.022 * rub; tilt.rotation.z += 0.09 * rub      # red, crusty skin, and it rubs
 		for q in [["leg", leg], ["knee", knee], ["head", look], ["body", body], ["skin", mark]]: skin.set_instance_shader_parameter(q[0], q[1])
 	_prune(pigs, farm.s.pigs)
 	var sel = farm.pig(ui.sel_pig) if ui.sel_pig else null; var who = farm.person(ui.sel_person) if ui.sel_person else null
@@ -456,6 +475,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_Q: yaw -= PI / 4
 			KEY_E: yaw += PI / 4
 			KEY_SPACE: toggle_pause()
+			KEY_H: ui.health_view()
 	elif e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: far *= 0.93
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: far *= 1.07
@@ -624,6 +644,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 	if ui == null: return
 	if _hush(kind, d): if kind == "upgraded" and rooms.has(d.get("room", 0)): rooms[d.room].queue_free(); rooms.erase(d.room)
 	if _hush(kind, d): return
+	ui.farm_news(kind, d)
 	match kind:
 		"built", "item", "removed", "upgraded":
 			if d.has("room") and rooms.has(d.room): rooms[d.room].queue_free(); rooms.erase(d.room)
@@ -643,7 +664,8 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"poured": _room_sound("pour", d.room, -5.0)
 		"truck": sound.at("lorry", D.TRUCK_STOP.x, D.TRUCK_STOP.y, -3.0)
 		"born": sound.at("baby", d.x, d.y, -3.0); ui.pop("+1", Vector3(d.x, 0.7, d.y), Color("e6c3bb"))
-		"ill": ui.note(T("%s has %s") % [d.name, d.ill], true)
+		"case": ui.new_case(d)
+		"story": ui.story_news(d)
 		"cured": sound.at("snort", d.x, d.y, -4.0); ui.pop(T("Cured"), Vector3(d.x, 0.9, d.y), Color("b5d6b4"))
 		"jabbed": sound.at("snort", d.x, d.y, -4.0); ui.pop(T("Protected"), Vector3(d.x, 0.9, d.y), Color("b3d0df"))
 		"mated": sound.at("nurse", d.x, d.y, -3.0); ui.pop(T("Expecting"), Vector3(d.x, 0.9, d.y), Color("e6c3bb"))
@@ -652,13 +674,13 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"litter": sound.play("chime"); ui.note(T("%s has %d healthy piglets") % [d.name, d.n])
 		"lost": if not d.piglet: ui.note(T("%s has died. Treat sick pigs sooner") % d.name, true)
 		"feed_in": sound.play("pour"); ui.note(T("%d sacks of feed are in the store") % d.n)
-		"no_feed": sound.play("no"); ui.note(T("The feed store is empty. Order more in Supplies"), true)
-		"no_meds": sound.play("no"); ui.note(T("No medicine left. Buy more in Supplies"), true)
+		"no_feed": sound.play("no"); ui.note(T("The feed store is empty. Order more in Feed"), true)
+		"no_meds": sound.play("no"); ui.note(T("No medicine left. Buy more in Medicine"), true)
 		"hired": sound.play("chime"); ui.note(T("%s has joined. %s: %s") % [d.name, D.QUIRKS[d.quirk].name, D.QUIRKS[d.quirk].text.to_lower()])
 		"step": sound.play("chime"); ui.step_done(d.text, d.reward)
 		"radio": sound.play("radio"); ui.radio(d.text)
 		"tip": ui.tip(d.text)
-		"aid": sound.play("chime"); ui.note(T("The neighbour is sending %s. The village is talking about it") % ({"feed": T("%d sacks of kitchen scraps for your hungry pigs"), "meds": T("%d doses of medicine for your sick pigs"), "pigs": T("%d young pigs to get you going again")}[d.kind] % d.n))
+		"aid": sound.play("chime"); ui.note(T("The neighbour is sending %s. The village is talking about it") % ({"feed": T("%d sacks of bran for your hungry pigs"), "meds": T("%d doses of medicine for your sick pigs"), "pigs": T("%d young pigs to get you going again")}[d.kind] % d.n))
 		"weather":
 			if d.kind in ["storm", "heat", "cold", "snow"]: sound.play("radio"); ui.radio(T("Weather: ") + {"storm": T("a storm is here. Gates take a beating, so check for Mend gate signs."), "heat": T("a heatwave. Hot pigs eat less and grow slowly."), "cold": T("a cold snap. Cold pigs eat more and grow slowly."), "snow": T("snow is on the way. Keep the piglets warm.")}[d.kind])
 		"season": sound.play("chime", -4.0); ui.radio([T("Spring is here. The peach trees are in blossom."), T("Summer is here. Fans and mud showers keep pigs growing."), T("Autumn is here. The rice is turning gold."), T("Winter is here. Stoves and straw keep pens warm.")][d.season])
@@ -697,9 +719,6 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"group":
 			sound.play("grunt", -2.0); ui.note({"birth": T("%d mothers move to the %s"), "wean": T("%d piglets move to the %s"), "finish": T("%d pigs move to the %s")}[d.what] % [d.n, d.to.left(1).to_lower() + d.to.substr(1)] if d.n != 1 else T("One %s moves to the %s") % [{"birth": T("mother|moves"), "wean": T("piglet|moves"), "finish": T("pig|moves")}[d.what], d.to.left(1).to_lower() + d.to.substr(1)])
 		"lot_done": if d.lot.sold > 4: sound.play("coin", -6.0); ui.offer(T("A group of %d is sold. It made %s") % [d.lot.n, ui.cash(d.profit)], T("See"), ui.open_control)
-		"found":
-			if d.by == "": ui.note(T("%s has %s") % [d.name, d.ill], true)
-			else: ui.note(T("%s: %s has %s") % [{"ears": T("Microphones"), "camera": T("Camera"), "rover": T("Robot")}[d.by], d.name, d.ill], true)
 		"false_alarm": ui.note(T("False alarm. %s is healthy") % d.name)
 		"carried":
 			sound.play("no"); var how: String = T("You carried %s into %s: no shower") % [d.ill, d.to] if d.you else T("%s carried %s into %s: no shower") % [d.name, d.ill, d.to]

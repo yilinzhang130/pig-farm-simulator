@@ -360,9 +360,16 @@ static func upgrade(farm, r, n: Node3D) -> void:
 		for a in 5: pipe(n, at + Vector3(cos(a * TAU / 5) * 0.56, 0, sin(a * TAU / 5) * 0.56), at + Vector3(cos(a * TAU / 5) * 0.56, 2.42, sin(a * TAU / 5) * 0.56), 0.022, steel)
 		for x in [-0.10, 0.10]: pipe(n, at + Vector3(x, 0.2, 0.62), at + Vector3(x, 2.5, 0.62), 0.011, steel); 
 		for i in 9: pipe(n, at + Vector3(-0.10, 0.4 + i * 0.24, 0.62), at + Vector3(0.10, 0.4 + i * 0.24, 0.62), 0.009, steel)
+		if r.get("mill", false): _mill(n, Vector3(r.x + 0.8, 0, at.z), at, steel)
 	else:
 		part(n, box(w + 0.05, 0.10, 0.20), Vector3(c.x, 1.16, r.y + 0.06), trim); for x in [r.x + 0.10, r.x + w - 0.10]: pipe(n, Vector3(x, 0, r.y + 0.08), Vector3(x, 1.75, r.y + 0.08), 0.022, steel)
 		part(n, box(w * 0.5, 0.34, 0.03), Vector3(c.x, 1.48, r.y + 0.06), Look.paint(Color("e7e6df"))); part(n, box(w * 0.5, 0.05, 0.035), Vector3(c.x, 1.33, r.y + 0.06), trim); part(n, box(0.72, 0.42, 0.30), Vector3(r.x + w - 0.6, 1.40, r.y + 0.12), Look.paint(Color("d9dad5"))); part(n, tube(0.14, 0.14, 0.02, 18), Vector3(r.x + w - 0.68, 1.40, r.y + 0.28), mat(Color("26282a"), 0.6), Vector3(PI / 2, 0, 0))
+## Your own feed mill: a hopper over a grinder, a motor, a mixer drum, and the pipe that takes the feed to the silo.
+static func _mill(n: Node3D, at: Vector3, silo: Vector3, steel: Material) -> void:
+	var green := Look.paint(Color("3f6b52"), 0.5); var dark := mat(Color("26282a"), 0.6)
+	for x in [-0.30, 0.30]: for z in [-0.26, 0.26]: pipe(n, at + Vector3(x, 0, z), at + Vector3(x, 1.02, z), 0.028, steel)
+	part(n, box(0.52, 0.42, 0.44), at + Vector3(0, 0.62, 0), green); part(n, tube(0.44, 0.14, 0.42, 4), at + Vector3(0, 1.22, 0), Look.steel(), Vector3(0, PI / 4, 0)); part(n, tube(0.13, 0.13, 0.34, 20), at + Vector3(0.46, 0.60, 0), dark, Vector3(0, 0, PI / 2))
+	part(n, tube(0.26, 0.26, 0.74, 28), at + Vector3(0.02, 0.27, 0), Look.steel(Color("dfe2e0")), Vector3(0, 0, PI / 2)); pipe(n, at + Vector3(0.2, 1.0, 0), at + Vector3(0.45, 2.55, 0), 0.055, steel); pipe(n, at + Vector3(0.45, 2.55, 0), silo + Vector3(0, 2.86, 0), 0.055, steel)
 static func _bot(n: Node3D, r) -> void:
 	var b := Node3D.new(); b.name = "Bot"; b.position = Vector3(r.x + 0.6, 0.04, r.y + 0.6); n.add_child(b); part(b, tube(0.24, 0.23, 0.13, 26), Vector3(0, 0.10, 0), Look.paint(Color("c9cbc6"), 0.6)); part(b, tube(0.13, 0.12, 0.04, 20), Vector3(0, 0.18, 0), mat(Color("23262a"), 0.35)); part(b, ball(0.022), Vector3(0, 0.205, 0.08), mat(Color("5fd08a"), 0.4, 2.0)); part(b, box(0.42, 0.06, 0.06), Vector3(0, 0.05, 0.21), mat(Color("1f1f20"), 0.9)); part(b, box(0.30, 0.05, 0.02), Vector3(0, 0.11, 0.225), mat(Color("b98f2a"), 0.6))
 ## Gear that belongs to the whole pen: a feed pipe over the trough, an air unit on the wall, a robot.

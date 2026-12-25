@@ -52,7 +52,7 @@ func _fill() -> void:
 	s.v = 10
 	if not s.has("mode"): s.mode = "village"
 	var start := {"day": 6.0, "temp": 14.0, "weather": {"kind": "clear", "left": 14.0}, "order": {}, "orders": 0, "cabbage": float(D.CABBAGES), "tips": {}, "year": {}, "aid": 0.0,
-		"auto": {}, "tech": {}, "research": {}, "offers": [], "offer_t": 20.0, "deals": [], "deals_done": 0, "deals_lost": 0, "supplier": "mill", "pay": "normal", "grade": 1 if s.get("won", false) else 0,
+		"auto": {}, "tech": {}, "research": {}, "offers": [], "offer_t": 20.0, "deals": [], "deals_done": 0, "deals_lost": 0, "pay": "normal", "grade": 1 if s.get("won", false) else 0,
 		"books": {"in": {}, "out": {}, "past": [], "breeds": {}}, "books_t": 0.0, "plan": "", "backlog": 0.0, "tab": 0.0}
 	for k in start: if not s.has(k): s[k] = start[k]
 	for k in {"escaped": 0, "caught": 0}: if not s.stats.has(k): s.stats[k] = 0
@@ -204,8 +204,12 @@ func stage(p) -> String:
 	return T("Young pig") if w < 30 else T("Growing") if w < D.READY_KG else T("Ready to sell") if w <= D.HEAVY_KG or gift(p, "lard") >= 0.5 else T("Too heavy")
 func breed_name(p) -> String:
 	return D.BREEDS[p.breed].name if p.breed == p.breed2 else "%s x %s" % [D.BREEDS[p.breed].name, D.BREEDS[p.breed2].name]
+## What the feed does to growth and health. The rules are in feed.gd.
+func feed_growth(_p, _r) -> float: return 1.0
+func usable() -> float: return s.sacks
+func feed_risk(_p, _r) -> float: return 1.0
 func growth_rate(p, r) -> float:
-	var k: float = D.SUPPLIERS[s.supplier].growth; var g := nature(p)
+	var k: float = feed_growth(p, r); var g := nature(p)
 	if k < 1.0 and g.has("rough"): k = lerpf(k, 1.0, g.rough)
 	if p.mum and p.has("milk"): k *= 1.0 + p.milk
 	if r:
@@ -639,7 +643,7 @@ func sell(ids: Array, deal = null) -> String:
 	_file_out(list); return ""
 
 func deal_price(p, d) -> int: return int(real_kg(p) * d.price * (1.0 + gift(p, "deal")) * (0.6 + 0.4 * p.hp / 100.0))
-func sack_price() -> float: return D.SUPPLIERS[s.supplier].price * (0.92 if rooms_of("feed").any(func(r): return r.level > 1) else 1.0)
+func sack_price() -> float: return 14.0
 
 # ---------------------------------------------------------------- supplies
 func order_feed(n: int) -> String:
@@ -887,7 +891,7 @@ func _neighbour() -> void:
 		var keep: float = s.money; s.money = 1e6; var spent: float = s.stats.spent; buy_pigs(s.breed, true, 3, pens[0].id); s.money = keep; s.stats.spent = spent
 		s.aid = s.t + D.AID_WAIT; _rep(-2.0); _say("aid", {"kind": "pigs", "n": 3})
 	elif s.sacks < 1.0 and s.money < sack_price() * 10 and s.tab + sack_price() * 10 > tab_max():
-		var n := clampi(10 + s.pigs.size(), 15, 40); _truck("feed", {"n": n}, 4.0)
+		var n := clampi(10 + s.pigs.size(), 15, 40); _truck("feed", {"n": n, "mix": {"bran": 1.0}}, 4.0)
 		s.aid = s.t + D.AID_WAIT; _rep(-2.0); _say("aid", {"kind": "feed", "n": n})
 	elif s.meds < 1 and s.money < D.MED_PRICE * 2 and s.pigs.filter(func(p): return p.ill != "" and p.ill != "asf").size() >= 3:
 		s.meds += 5; s.aid = s.t + D.AID_WAIT; _rep(-2.0); _say("aid", {"kind": "meds", "n": 5})
@@ -971,7 +975,7 @@ func _tick_pen(r, dt: float, away: bool) -> void:
 				if p.hp <= 0.0: _lose(p); continue
 		else:
 			p.hp = move_toward(p.hp, 100.0 - 55.0 * p.hunger - 35.0 * maxf(0.0, filth - 0.5) - minf(25.0, 2.5 * maxf(0.0, bad - 4.0)), 0.32 * dt)
-			var risk: float = (0.00042 * foul + minf(sick, 4.0) * 0.0007) * (1.0 + p.hunger) * (0.5 if baby else 1.0) * (0.8 if straw else 1.0) * (1.0 + minf(1.0, 0.07 * bad)) * (0.6 if camera else 1.0) * D.SUPPLIERS[s.supplier].risk * press / p.hardy
+			var risk: float = (0.00042 * foul + minf(sick, 4.0) * 0.0007) * (1.0 + p.hunger) * (0.5 if baby else 1.0) * (0.8 if straw else 1.0) * (1.0 + minf(1.0, 0.07 * bad)) * (0.6 if camera else 1.0) * feed_risk(p, r) * press / p.hardy
 			if barn: risk *= _barn_risk(p, r)
 			if not away and s.t > p.safe and rng.randf() < risk * dt: _fall_ill(p, filth)
 		if p.kind == "sow": _tick_sow(p, r, dt, away)
@@ -992,8 +996,9 @@ func _fall_ill(p, filth: float) -> void:
 	var ill: String = pool[rng.randi() % pool.size()]
 	if protected(p, ill) or _blocked(p, r, ill): return
 	if ill == "prrs" and gift(p, "prrs") > 0.0 and rng.randf() < gift(p, "prrs"): return
-	p.ill = ill; p.ill_t = 0.0
-	_show_ill(p)
+	_catch(p, ill)
+## Every illness starts here. spread.gd also writes down where it came from.
+func _catch(p, ill: String, _src := {}) -> void: p.ill = ill; p.ill_t = 0.0; _show_ill(p)
 func _lose(p, piglet := false) -> void:
 	p.gone = true; s.stats.lost += 1; _rep(-0.5 if piglet or p.mum else -1.0 if p.ill == "asf" else -3.0)
 	if p.kind == "sow":
@@ -1220,7 +1225,7 @@ func _tick_trucks(dt: float) -> void:
 	var busy = null
 	for t in s.trucks:
 		if t.phase in ["in", "wait"] or (t.kind == "plant" and t.phase == "out"): busy = t
-	for t in s.trucks:
+	for t in _line():
 		if busy == null and t.phase == "queue" and t.t >= 0.0 and _road_clear():
 			t.phase = "in"; t.t = 0.0; busy = t; _say("truck", {"kind": t.kind})
 			if t.kind == "pigs": _quarantine(t.ids)
@@ -1236,11 +1241,14 @@ func _tick_trucks(dt: float) -> void:
 					t.t = 0.0; var p = pig(t.ids.pop_front())
 					if p: p.away = false; p.x = D.TRUCK_STOP.x + 1.6; p.y = D.TRUCK_STOP.y - 0.6; _send(p, p.room)
 			elif t.kind == "feed":
-				if t.t > 1.5: s.sacks = minf(store_max(), s.sacks + t.n); finished = true; _say("feed_in", {"n": t.n})
+				if t.t > 1.5: _unload(t); finished = true; _say("feed_in", {"n": t.n})
 			elif t.t > 1.0: finished = not s.pigs.any(func(p): return p.sale == t.id)
 			if finished and _may_leave(t): t.phase = "out"; t.t = 0.0
 	s.trucks = s.trucks.filter(func(t): return not (t.phase == "out" and t.t > 3.0))
+## Who drives in first. feed.gd lets feed pass when the store is nearly empty.
+func _line() -> Array: return s.trucks
 func _may_leave(_t) -> bool: return true
+func _unload(t) -> void: s.sacks = minf(store_max(), s.sacks + t.n)
 func _sold(p) -> void:
 	if not p.get("plant", false): _earn(p.value, "contracts" if p.get("deal", 0) else "sales")
 	s.stats.sold += 1
@@ -1466,7 +1474,7 @@ func catch_up(seconds: float) -> Dictionary:
 		if p.away: p.away = false
 		if p.room and not p.path.is_empty(): p.path = []
 	for t in s.trucks:
-		if t.kind == "feed": s.sacks = minf(store_max(), s.sacks + t.n)
+		if t.kind == "feed": _unload(t)
 	for p in s.pigs.filter(func(q): return q.sale != 0): _sold(p); p.gone = true
 	s.pigs = s.pigs.filter(func(p): return not p.has("gone"))
 	s.trucks = []

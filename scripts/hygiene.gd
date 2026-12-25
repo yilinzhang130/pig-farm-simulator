@@ -131,7 +131,7 @@ func _walk_in(w, r) -> void:
 	var list: Array = _by.get(r.id, []).filter(func(p): return p.ill == "" and not p.mum and not p.away and not p.sale and not p.has("gone") and s.t > p.safe and not protected(p, w.bug))
 	if list.is_empty(): return
 	var from = room(w.from); s.hyg.spread += 1; _tip("carried")
-	for i in 1 + int(list.size() * D.HYG.many): var p = list.pop_at(rng.randi() % list.size()); p.ill = w.bug; p.ill_t = 0.0; _show_ill(p)
+	for i in 1 + int(list.size() * D.HYG.many): var p = list.pop_at(rng.randi() % list.size()); _catch(p, w.bug, {"way": "boots", "who": w.name, "you": w.you, "room": w.from})
 	_say("carried", {"name": w.name, "you": w.you, "from": room_name(from) if from else "", "to": room_name(r), "room": r.id, "ill": D.ILLS[w.bug].short})
 func _tick_care(dt: float) -> void:
 	super(dt)

@@ -14,8 +14,10 @@ func go() -> void:
 	for n in ["hide_a", "hide_n", "steel_a", "grass_a"]: ok(Look.tex(n).get_width() > 64, "texture " + n)
 	for b in D.BREED_ORDER: if load("res://assets/mesh/pig_%s.res" % b) == null: ok(false, "the body of a " + b)
 	ok(main.sound._bank.values().all(func(s): return s != null), "%d sounds" % main.sound._bank.size())
+	ok(main.music._p.values().all(func(p): return p.stream != null and p.stream.get_length() > 60.0 and p.stream.loop_mode != 0), "%d pieces of music" % main.music._p.size())
 	main.ui._clear(); main.start("duroc", true, "modern"); var f = main.farm; await get_tree().create_timer(1.0).timeout
 	f.tick(400.0); ok(f.s.pigs.size() > 20 and f.s.rooms.size() > 3, "the farm runs: %d pigs, %d rooms, %d people" % [f.s.pigs.size(), f.s.rooms.size(), f.s.staff.size()])
+	ok(f.s.food.price.size() >= 7 and f.sack_price() > 5.0 and f.eaten() > 0.0, "feed has prices: $%.1f a sack" % f.sack_price()); ok(f.s.has("epi") and f.s.has("sick") and not f.moves().is_empty(), "illness, land and a next step")
 	main.save(); ok(FileAccess.file_exists(main.save_path), "it saves"); DirAccess.remove_absolute(ProjectSettings.globalize_path(main.save_path)); main.save_path = "user://playtest_smoke.save"
 	main.Lang.use("zh"); ok(main.Lang.t("Pig Farm Simulator") == "\u517b\u732a\u573a\u6a21\u62df\u5668", "Chinese"); ok(main.ui.bold.has_char(0x732a), "a font with Chinese characters: %s" % main.ui.bold.has_char(0x732a)) if OS.get_name() != "Linux" else null
 	if DisplayServer.get_name() != "headless":

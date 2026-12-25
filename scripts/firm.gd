@@ -21,7 +21,8 @@ func hand_over() -> String:
 	var why := why_not_hand_over(); if why: return why
 	var h: Dictionary = s.co.home; var top = null; for w in s.staff: if not w.you and not w.has("vet") and (top == null or w.feed + w.clean + w.care > top.feed + top.clean + top.care): top = w
 	h.boss = top.name if top else D.CHIEFS.filter(func(n): return not s.co.sites.any(func(si): return si.mgr.get("name", "") == n))[0]
-	h.keep = s.auto.duplicate(); h.on = true; h.asked = true; _home_keys(); s.ring.now = {}
+	h.keep = s.auto.duplicate(); h.rules = {"shots": s.shots.duplicate(), "rest": s.epi.rest, "vet": {}, "food": {"recipe": s.food.recipe.duplicate(), "grain": s.food.grain, "local": s.food.local}}; for k in ["iron", "pain", "cure", "heat", "start"]: h.rules.vet[k] = s.vet[k]
+	h.on = true; h.asked = true; _home_keys(); s.ring.now = {}
 	# The company has its own goals. What it has already done counts.
 	var first: int = goals().size() - D.CO_GOALS.size(); s.grade = maxi(s.grade, first); var gift := 0; var met := []
 	while s.grade < goals().size() and goal_parts().all(func(q): return q[1] >= 1.0): gift += goals()[s.grade].gift; met.append(goals()[s.grade].name); s.grade += 1; s.won = true
@@ -36,7 +37,8 @@ func run_all(on: bool) -> void:
 func take_back() -> String:
 	var h: Dictionary = s.co.home; if not h.on: return T("You already run it yourself")
 	h.on = false; for k in h.keep: if not k in ["company", "rivals", "calls"]: s.auto[k] = h.keep[k]
-	h.keep = {}; s.ring.now = {}; _say("home", {"on": false, "name": h.boss}); return ""
+	if h.get("rules", {}): s.shots = h.rules.shots.duplicate(); s.epi.rest = h.rules.rest; s.vet.merge(h.rules.vet, true); s.food.merge(h.rules.food.duplicate(true), true); _fresh()      # and the vaccine plan and recipes are yours again
+	h.keep = {}; h.rules = {}; s.ring.now = {}; _say("home", {"on": false, "name": h.boss}); return ""
 ## What the old farm made in the last minutes, for each minute.
 func home_profit() -> float:
 	var b: Dictionary = s.books; if b.past.is_empty(): return 0.0

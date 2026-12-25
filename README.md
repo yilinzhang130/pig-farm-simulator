@@ -12,6 +12,8 @@ Start with one pig barn. End with six-storey pig buildings, your own meat factor
 - **24 real pig breeds.** Meishan, Jinhua, Duroc, Mangalica, Iberian and more, each with its own strength and its own farm plan.
 - **Real farm work.** Feed, clean, vaccinate, help a birth, treat real diseases with real medicine, and call the surgeon.
 - **Showers.** People shower and change at every barn door. Skip it, and one sick pig becomes a barn full of them.
+- **Illness you can watch.** Real diseases travel from pig to pig, on boots, on lorries and through the air. See who can catch it, shut it in, and read afterwards how it got in.
+- **Feed is a strategy.** Maize, soybean meal, wheat and local feeds each have a moving price. Choose a recipe for every age, buy ahead, and keep it dry.
 - **A modern AI farm.** Microphones that hear coughs, cameras that weigh pigs, inspection robots and a control room.
 - **Your own meat factory.** Fresh cuts, sausage, bacon, and hams that gain value as they age.
 - **A pig company.** Six-storey buildings, sites in eight regions, managers and contract farmers.
@@ -66,6 +68,7 @@ Not sure what to do? The card **What can I do now?** always shows the next step,
 ## Good to know
 
 - [Every sound is a real recording](SOUNDS.md) of a pig, a bird or a tool. Piglets and coughs are silent until somebody shares a good one.
+- [A country tune](SOUNDS.md#music) on guitar and harmonica, and a slower version of it on the farm. Both were written by an AI and are played with recordings of real instruments. One button turns only the music off.
 - This is an early version. Automatic players have tested it far more than real people have.
 - The Chinese text has not been checked by a native reader yet. Corrections are welcome.
 - [What is real, and what is game](docs/what-is-real.md) lists the facts, the shortcuts and the sources. The game is not veterinary advice.
@@ -79,7 +82,7 @@ Get [Godot 4.8](https://godotengine.org/download), import this folder and press 
 | Folder | What it holds |
 |---|---|
 | `scripts` | The game. Rules and graphics are kept apart, so the farm can run without a screen |
-| `assets` | Baked models, textures and sounds |
+| `assets` | Baked models, textures, sounds and music |
 | `tools` | The scripts that made the assets |
 | `tests` | 93 groups of rule tests, a robot that plays with real clicks, and the picture taker |
 | `press` | Pictures you may use to write about the game |
@@ -88,4 +91,4 @@ Run every rule test with `tests/all.sh <path to Godot>`.
 
 ## Licence
 
-[MIT](LICENSE). You may use, change and share it, and even sell your own version, as long as you keep the licence note. The sound recordings are in the public domain. The game runs on [Godot Engine](https://godotengine.org/license), also MIT.
+[MIT](LICENSE). You may use, change and share it, and even sell your own version, as long as you keep the licence note. The recordings of sounds and instruments are in the public domain. The game runs on [Godot Engine](https://godotengine.org/license), also MIT.

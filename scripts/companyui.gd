@@ -20,7 +20,7 @@ func _make_hud() -> void:
 	_places = HFlowContainer.new(); _places.add_theme_constant_override("h_separation", 6); _places.add_theme_constant_override("v_separation", 6); _places.mouse_filter = Control.MOUSE_FILTER_IGNORE; _places.position = Vector2(330, 90); _places.visible = false; _root.add_child(_places)
 func _away() -> bool: return main.firm.place != "farm"
 func _process(dt: float) -> void:
-	super(dt); var on: bool = main.playing; _signs.visible = on and not _away(); _marks.visible = on and _away(); _places.visible = on and main.farm.s.co.own
+	super(dt); var on: bool = main.playing; _signs.visible = on and not _away(); _marks.visible = on and _away(); _places.visible = on and main.farm.s.co.own; _legend.position.y = 98.0 + _places.get_child(-1).position.y + 34.0 if _places.visible and _places.get_child_count() else 90.0
 	if on and main.firm.place == "site" and not main.paused:
 		_round_t -= dt
 		if _round_t <= 0.0: _round_t = 3.0; _round(main.firm.sid)

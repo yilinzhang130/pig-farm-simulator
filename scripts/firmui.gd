@@ -317,6 +317,8 @@ func open_auto() -> void:
 		var k := card(); add(k); _home_card(k), func(): return str([main.farm.s.auto, main.farm.home_run()]))
 
 # ---------------------------------------------------------------- once, for a farm that already has a company
+func whats_new_move() -> void:
+	_dialog(T("Nothing stands still any more"), [T("Click a pen or a barn to move it, turn it, or change its size. The pigs inside come along."), T("A company grows up too: the old farm can get a manager, you can walk onto every floor, and pork can go across the sea.")], [[T("Got it"), func(): pass]])
 func whats_new_firm() -> void:
 	var farm = main.farm
 	_dialog(T("Your company comes first now"), [T("Give the old farm a manager, and it runs by itself. Your screen then shows the whole company, with next steps, orders and goals of its own. You can visit the farm, or take it back, whenever you like."), T("Walk onto any floor, click any pig, and choose what every group of 1,000 eats and when it is sold."),

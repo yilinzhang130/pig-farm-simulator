@@ -1,4 +1,4 @@
-# Sounds
+# Sounds and music
 
 Every sound in the game is cut from a real recording. Thank you to the people who made them and gave them away.
 
@@ -36,3 +36,20 @@ All 28 recordings are in the public domain ([Creative Commons Zero](https://crea
 | Good news | Chimes "Dream" #8 | Joseph Sardin | [BigSoundBank](https://bigsoundbank.com/licenses.html) | bsb2086 |
 
 Some things are silent on purpose, because we found no good free recording, or only noise: piglets, coughing pigs, gates, fans, showers and hoses. If you have recorded any of these on a farm and want to share them, please open an issue.
+
+## Music
+
+| In the game | Piece | Length |
+|---|---|---|
+| Start screen, and the trailer | Front Porch Morning | 1:14, repeats |
+| On the farm, now and then | Evening Feed, the same tune played slowly | 1:41, repeats |
+
+Claude, an AI, wrote both pieces for this game. They are part of the game, so its [MIT licence](LICENSE) covers them. The notes are recordings of real instruments, not synthesisers, and all of those recordings are in the public domain (Creative Commons Zero):
+
+| Instrument | Recorded by | From |
+|---|---|---|
+| Strumstick, harmonica, box drum, shaker | Versilian Studios | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) |
+| Upright bass | Versilian Studios | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) |
+| Nylon-string guitar | Roberto, FreePats project | [FreePats](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html) |
+
+The button with the note turns only the music off, and the game remembers it. `tools/bake_music.gd` turns the finished pieces into game files.
