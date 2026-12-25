@@ -52,7 +52,7 @@ func _fill() -> void:
 	s.v = 10
 	if not s.has("mode"): s.mode = "village"
 	var start := {"day": 6.0, "temp": 14.0, "weather": {"kind": "clear", "left": 14.0}, "order": {}, "orders": 0, "cabbage": float(D.CABBAGES), "tips": {}, "year": {}, "aid": 0.0,
-		"auto": {}, "tech": {}, "research": {}, "offers": [], "offer_t": 20.0, "deals": [], "deals_done": 0, "deals_lost": 0, "supplier": "mill", "pay": "normal", "grade": 1 if s.get("won", false) else 0,
+		"auto": {}, "tech": {}, "research": {}, "offers": [], "offer_t": 20.0, "deals": [], "deals_done": 0, "deals_lost": 0, "pay": "normal", "grade": 1 if s.get("won", false) else 0,
 		"books": {"in": {}, "out": {}, "past": [], "breeds": {}}, "books_t": 0.0, "plan": "", "backlog": 0.0, "tab": 0.0}
 	for k in start: if not s.has(k): s[k] = start[k]
 	for k in {"escaped": 0, "caught": 0}: if not s.stats.has(k): s.stats[k] = 0
@@ -204,8 +204,12 @@ func stage(p) -> String:
 	return T("Young pig") if w < 30 else T("Growing") if w < D.READY_KG else T("Ready to sell") if w <= D.HEAVY_KG or gift(p, "lard") >= 0.5 else T("Too heavy")
 func breed_name(p) -> String:
 	return D.BREEDS[p.breed].name if p.breed == p.breed2 else "%s x %s" % [D.BREEDS[p.breed].name, D.BREEDS[p.breed2].name]
+## What the feed does to growth and health. The rules are in feed.gd.
+func feed_growth(_p, _r) -> float: return 1.0
+func usable() -> float: return s.sacks
+func feed_risk(_p, _r) -> float: return 1.0
 func growth_rate(p, r) -> float:
-	var k: float = D.SUPPLIERS[s.supplier].growth; var g := nature(p)
+	var k: float = feed_growth(p, r); var g := nature(p)
 	if k < 1.0 and g.has("rough"): k = lerpf(k, 1.0, g.rough)
 	if p.mum and p.has("milk"): k *= 1.0 + p.milk
 	if r:
@@ -337,24 +341,19 @@ func build_cost(kind: String, q: Rect2i) -> int: return D.ROOMS[kind].base + D.R
 func why_not_build(kind: String, q: Rect2i, side: int) -> String:
 	if D.ROOMS[kind].has("tech") and not s.tech.has(D.ROOMS[kind].tech): return T("Research %s first") % low(D.TECH[D.ROOMS[kind].tech].name)
 	var need: Vector2i = D.ROOMS[kind].min
-	if not Rect2i(0, 0, D.W, D.H).encloses(q): return T("That is outside your land")
+	if not yards().any(func(y): return y.encloses(q)): return _off_land(q)
 	if q.size.x < need.x or q.size.y < need.y: return T("Needs at least %d by %d tiles") % [need.x, need.y]
 	if q.size.x > 10 or q.size.y > 10: return T("Too big. The limit is 10 by 10 tiles")
 	for r in s.rooms:
 		if rect(r).intersects(q): return T("Something is already here")
 		if q.has_point(Vector2i(r.door[0], r.door[1]) + SIDES[r.side]): return T("This would block the gate of the %s") % D.ROOMS[r.kind].name.to_lower()
 	var out: Vector2i = door_of(q, side) + SIDES[side]
-	if not Rect2i(0, 0, D.W, D.H + D.LANE).has_point(out) or room_at(out) != null: return T("The gate is blocked. Turn the room")
+	if not on_ground(out) or room_at(out) != null: return T("The gate is blocked. Turn the room")
 	if s.money < build_cost(kind, q): return T("Not enough money")
 	var trial := {"id": -1, "kind": kind, "x": q.position.x, "y": q.position.y, "w": q.size.x, "h": q.size.y, "side": side, "door": [door_of(q, side).x, door_of(q, side).y], "items": []}
-	s.rooms.append(trial)
-	rebuild_nav()
-	var cut := false
-	for r in s.rooms:
-		if nav.get_id_path(_tid(Vector2i(0, D.H + 1)), _tid(Vector2i(r.door[0], r.door[1]))).is_empty(): cut = true
-	s.rooms.pop_back()
-	rebuild_nav()
-	return T("Nobody could walk to every gate") if cut else ""
+	var seen := _reach(_ground(trial))
+	for r in s.rooms + [trial]: if not seen.has(Vector2i(r.door[0], r.door[1])): return T("Nobody could walk to every gate")
+	return ""
 
 func best_side(kind: String, q: Rect2i) -> int:
 	for side in [0, 3, 1, 2]:
@@ -428,31 +427,53 @@ func fit(kind: String, rid: int) -> String:
 		if no == "": return place_item(kind, t)
 		if no.begins_with(T("Not enough")) or no.begins_with(T("This pen already")) or no.begins_with(T("Research %s first").left(3)): return no
 	return why
-func _tid(t: Vector2i) -> int: return t.y * D.W + t.x
-func _open(a: Vector2i, b: Vector2i) -> bool:
-	var ra = room_at(a); var rb = room_at(b)
-	if ra == rb: return true
+func _tid(t: Vector2i) -> int: return (t.y + 8) * 128 + t.x + 40
+## Where people can walk, and where rooms can stand. More land adds to both.
+func areas() -> Array: return [Rect2i(0, 0, D.W, D.H + D.LANE)]
+func yards() -> Array: return [Rect2i(0, 0, D.W, D.H)]
+func on_ground(t: Vector2i) -> bool: return areas().any(func(a): return a.has_point(t))
+func _off_land(_q: Rect2i) -> String: return T("That is outside your land")
+## Every tile people can walk on, with the room that stands there, if any.
+func _ground(more = null) -> Dictionary:
+	var m := {}
+	for a in areas(): for y in a.size.y: for x in a.size.x: m[a.position + Vector2i(x, y)] = null
+	for r in (s.rooms + [more] if more else s.rooms): for y in r.h: for x in r.w: m[Vector2i(r.x + x, r.y + y)] = r
+	return m
+## Rooms have walls. The only way through is the gate.
+static func _joined(a: Vector2i, ra, b: Vector2i, rb) -> bool:
+	if ra == null and rb == null or ra != null and rb != null and ra.id == rb.id: return true
 	for r in [ra, rb]:
 		if r == null: continue
 		var inside := Vector2i(r.door[0], r.door[1]); var outside: Vector2i = inside + SIDES[r.side]
 		if not ((a == inside and b == outside) or (b == inside and a == outside)): return false
 	return true
+## Everywhere somebody can walk to from the farm gate.
+func _reach(m: Dictionary) -> Dictionary:
+	var at := Vector2i(0, D.H + 1); var seen := {at: true}; var todo := [at]
+	while todo:
+		var a: Vector2i = todo.pop_back(); var ra = m[a]
+		for d in SIDES:
+			var b: Vector2i = a + d
+			if m.has(b) and not seen.has(b) and _joined(a, ra, b, m[b]): seen[b] = true; todo.append(b)
+	return seen
 func rebuild_nav() -> void:
-	nav.clear()
-	var all := D.H + D.LANE
-	for y in all:
-		for x in D.W: nav.add_point(_tid(Vector2i(x, y)), Vector2(x + 0.5, y + 0.5))
-	for y in all:
-		for x in D.W:
-			var a := Vector2i(x, y)
-			var e := x + 1 < D.W and _open(a, a + Vector2i(1, 0))
-			var d := y + 1 < all and _open(a, a + Vector2i(0, 1))
-			if e: nav.connect_points(_tid(a), _tid(a + Vector2i(1, 0)))
-			if d: nav.connect_points(_tid(a), _tid(a + Vector2i(0, 1)))
-			if x + 1 < D.W and y + 1 < all and room_at(a) == null and room_at(a + Vector2i(1, 1)) == null and room_at(a + Vector2i(1, 0)) == null and room_at(a + Vector2i(0, 1)) == null:
-				nav.connect_points(_tid(a), _tid(a + Vector2i(1, 1)))
-				nav.connect_points(_tid(a + Vector2i(1, 0)), _tid(a + Vector2i(0, 1)))
-func _tile(p: Vector2) -> Vector2i: return Vector2i(clampi(int(floor(p.x)), 0, D.W - 1), clampi(int(floor(p.y)), 0, D.H + D.LANE - 1))
+	nav.clear(); var m := _ground(); const E := Vector2i(1, 0); const S := Vector2i(0, 1); const C := Vector2i(1, 1)
+	for a in m: nav.add_point(_tid(a), Vector2(a) + Vector2(0.5, 0.5))
+	for a in m:
+		var r = m[a]; var id := _tid(a); var e: bool = m.has(a + E); var d: bool = m.has(a + S)
+		if e and _joined(a, r, a + E, m[a + E]): nav.connect_points(id, id + 1)
+		if d and _joined(a, r, a + S, m[a + S]): nav.connect_points(id, id + 128)
+		if r == null and e and d and m.has(a + C) and m[a + E] == null and m[a + S] == null and m[a + C] == null: nav.connect_points(id, id + 129); nav.connect_points(id + 1, id + 128)
+## The nearest place on your land.
+func _keep_in(p: Vector2, edge := 0.0) -> Vector2:
+	var best := p; var far := INF
+	for a in areas():
+		var q := p.clamp(Vector2(a.position) + Vector2(edge, edge), Vector2(a.end) - Vector2(edge, edge)); var x := q.distance_squared_to(p)
+		if x < far: far = x; best = q
+	return best
+func _tile(p: Vector2) -> Vector2i:
+	var t := Vector2i(floori(p.x), floori(p.y)); if nav.has_point(_tid(t)): return t
+	var q := _keep_in(p, 0.01); return Vector2i(floori(q.x), floori(q.y))
 func find_path(from: Vector2, to: Vector2) -> Array:
 	var a := _tile(from); var b := _tile(to)
 	if a == b: return [to]
@@ -506,9 +527,11 @@ func steps() -> Array: return D.STEPS_MODERN if s.mode == "modern" else D.STEPS
 func goals() -> Array: return D.GOALS_MODERN if s.mode == "modern" else D.GOALS
 func loan_max() -> int: return D.LOANS[mini(s.grade, D.LOANS.size() - 1)]
 func borrow(n := 2000) -> String:
-	if s.loan > 0.0: return T("Pay back the current loan first")
 	if n > loan_max(): return T("The bank wants to see a bigger farm first")
-	s.money += n; s.loan = n * 1.1; _say("loan"); return ""
+	if n > loan_room() + 1: return T("Pay some of the current loan back first")
+	s.money += n; s.loan += n * 1.1; _say("loan"); return ""
+## What the bank would still lend, on top of what you already owe.
+func loan_room() -> int: return maxi(0, int(loan_max() - s.loan / 1.1 + 0.5))
 
 # ---------------------------------------------------------------- buying and moving pigs
 func _make_pig(kind: String, breed: String, r: int, age: float) -> Dictionary:
@@ -617,7 +640,7 @@ func sell(ids: Array, deal = null) -> String:
 	_file_out(list); return ""
 
 func deal_price(p, d) -> int: return int(real_kg(p) * d.price * (1.0 + gift(p, "deal")) * (0.6 + 0.4 * p.hp / 100.0))
-func sack_price() -> float: return D.SUPPLIERS[s.supplier].price * (0.92 if rooms_of("feed").any(func(r): return r.level > 1) else 1.0)
+func sack_price() -> float: return 14.0
 
 # ---------------------------------------------------------------- supplies
 func order_feed(n: int) -> String:
@@ -716,7 +739,7 @@ func lift(id: int) -> void:
 func put_down(id: int, at: Vector2) -> void:
 	var w = person(id)
 	if w == null: return
-	var t := _tile(at); w.held = false; w.x = clampf(at.x, 0.3, D.W - 0.3); w.y = clampf(at.y, 0.3, D.H + D.LANE - 0.3)
+	var t := _tile(at); w.held = false; at = _keep_in(at, 0.3); w.x = at.x; w.y = at.y
 	var r = room_at(t)
 	w.home = r.id if r else 0
 	if w.you and r:
@@ -865,7 +888,7 @@ func _neighbour() -> void:
 		var keep: float = s.money; s.money = 1e6; var spent: float = s.stats.spent; buy_pigs(s.breed, true, 3, pens[0].id); s.money = keep; s.stats.spent = spent
 		s.aid = s.t + D.AID_WAIT; _rep(-2.0); _say("aid", {"kind": "pigs", "n": 3})
 	elif s.sacks < 1.0 and s.money < sack_price() * 10 and s.tab + sack_price() * 10 > tab_max():
-		var n := clampi(10 + s.pigs.size(), 15, 40); _truck("feed", {"n": n}, 4.0)
+		var n := clampi(10 + s.pigs.size(), 15, 40); _truck("feed", {"n": n, "mix": {"bran": 1.0}}, 4.0)
 		s.aid = s.t + D.AID_WAIT; _rep(-2.0); _say("aid", {"kind": "feed", "n": n})
 	elif s.meds < 1 and s.money < D.MED_PRICE * 2 and s.pigs.filter(func(p): return p.ill != "" and p.ill != "asf").size() >= 3:
 		s.meds += 5; s.aid = s.t + D.AID_WAIT; _rep(-2.0); _say("aid", {"kind": "meds", "n": 5})
@@ -949,7 +972,7 @@ func _tick_pen(r, dt: float, away: bool) -> void:
 				if p.hp <= 0.0: _lose(p); continue
 		else:
 			p.hp = move_toward(p.hp, 100.0 - 55.0 * p.hunger - 35.0 * maxf(0.0, filth - 0.5) - minf(25.0, 2.5 * maxf(0.0, bad - 4.0)), 0.32 * dt)
-			var risk: float = (0.00042 * foul + minf(sick, 4.0) * 0.0007) * (1.0 + p.hunger) * (0.5 if baby else 1.0) * (0.8 if straw else 1.0) * (1.0 + minf(1.0, 0.07 * bad)) * (0.6 if camera else 1.0) * D.SUPPLIERS[s.supplier].risk * press / p.hardy
+			var risk: float = (0.00042 * foul + minf(sick, 4.0) * 0.0007) * (1.0 + p.hunger) * (0.5 if baby else 1.0) * (0.8 if straw else 1.0) * (1.0 + minf(1.0, 0.07 * bad)) * (0.6 if camera else 1.0) * feed_risk(p, r) * press / p.hardy
 			if barn: risk *= _barn_risk(p, r)
 			if not away and s.t > p.safe and rng.randf() < risk * dt: _fall_ill(p, filth)
 		if p.kind == "sow": _tick_sow(p, r, dt, away)
@@ -970,8 +993,9 @@ func _fall_ill(p, filth: float) -> void:
 	var ill: String = pool[rng.randi() % pool.size()]
 	if protected(p, ill) or _blocked(p, r, ill): return
 	if ill == "prrs" and gift(p, "prrs") > 0.0 and rng.randf() < gift(p, "prrs"): return
-	p.ill = ill; p.ill_t = 0.0
-	_show_ill(p)
+	_catch(p, ill)
+## Every illness starts here. spread.gd also writes down where it came from.
+func _catch(p, ill: String, _src := {}) -> void: p.ill = ill; p.ill_t = 0.0; _show_ill(p)
 func _lose(p, piglet := false) -> void:
 	p.gone = true; s.stats.lost += 1; _rep(-0.5 if piglet or p.mum else -1.0 if p.ill == "asf" else -3.0)
 	if p.kind == "sow":
@@ -1198,7 +1222,7 @@ func _tick_trucks(dt: float) -> void:
 	var busy = null
 	for t in s.trucks:
 		if t.phase in ["in", "wait"] or (t.kind == "plant" and t.phase == "out"): busy = t
-	for t in s.trucks:
+	for t in _line():
 		if busy == null and t.phase == "queue" and t.t >= 0.0 and _road_clear():
 			t.phase = "in"; t.t = 0.0; busy = t; _say("truck", {"kind": t.kind})
 			if t.kind == "pigs": _quarantine(t.ids)
@@ -1214,11 +1238,14 @@ func _tick_trucks(dt: float) -> void:
 					t.t = 0.0; var p = pig(t.ids.pop_front())
 					if p: p.away = false; p.x = D.TRUCK_STOP.x + 1.6; p.y = D.TRUCK_STOP.y - 0.6; _send(p, p.room)
 			elif t.kind == "feed":
-				if t.t > 1.5: s.sacks = minf(store_max(), s.sacks + t.n); finished = true; _say("feed_in", {"n": t.n})
+				if t.t > 1.5: _unload(t); finished = true; _say("feed_in", {"n": t.n})
 			elif t.t > 1.0: finished = not s.pigs.any(func(p): return p.sale == t.id)
 			if finished and _may_leave(t): t.phase = "out"; t.t = 0.0
 	s.trucks = s.trucks.filter(func(t): return not (t.phase == "out" and t.t > 3.0))
+## Who drives in first. feed.gd lets feed pass when the store is nearly empty.
+func _line() -> Array: return s.trucks
 func _may_leave(_t) -> bool: return true
+func _unload(t) -> void: s.sacks = minf(store_max(), s.sacks + t.n)
 func _sold(p) -> void:
 	if not p.get("plant", false): _earn(p.value, "contracts" if p.get("deal", 0) else "sales")
 	s.stats.sold += 1
@@ -1254,7 +1281,9 @@ func _drop_job(w) -> void:
 func _tend(w, p, how: String, dt: float, speed: float) -> bool:
 	var b := Body.of(self, p); var c := Vector2(p.x, p.y); var me := Vector2(w.x, w.y); var on := Body.fwd(p); var side := Vector2(on.y, -on.x); var to: Vector2; var r = room(p.room)
 	if how == "side":
-		var k := 1.0 if side.dot(me - c) > 0.0 else -1.0; to = c + side * k * (b.x + 0.25) + on * b.z * 0.5
+		# Once somebody picked a side of the pig, they keep to it. Changing it at every step means walking back and forth on the spot.
+		var over := side.dot(me - c); if w.get("side_id", 0) != p.id or over * w.side < -0.6: w.side_id = p.id; w.side = 1.0 if over > 0.0 else -1.0
+		var k: float = w.side; to = c + side * k * (b.x + 0.25) + on * b.z * 0.5
 		if r and not Rect2(r.x, r.y, r.w, r.h).grow(-0.25).has_point(to): to = c - side * k * (b.x + 0.25) + on * b.z * 0.5
 	else: to = c + on * (b.y - (0.36 if how == "rear" else 0.24))
 	if r: to = to.clamp(Vector2(r.x + 0.22, r.y + 0.22), Vector2(r.x + r.w - 0.22, r.y + r.h - 0.22))
@@ -1442,7 +1471,7 @@ func catch_up(seconds: float) -> Dictionary:
 		if p.away: p.away = false
 		if p.room and not p.path.is_empty(): p.path = []
 	for t in s.trucks:
-		if t.kind == "feed": s.sacks = minf(store_max(), s.sacks + t.n)
+		if t.kind == "feed": _unload(t)
 	for p in s.pigs.filter(func(q): return q.sale != 0): _sold(p); p.gone = true
 	s.pigs = s.pigs.filter(func(p): return not p.has("gone"))
 	s.trucks = []

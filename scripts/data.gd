@@ -48,7 +48,7 @@ static var BREEDS := {
 	"large_white": {"name": "Large White", "local": false, "from": "britain", "home": "Yorkshire, England", "brand": "Green Valley", "place": 0.8, "growth": 1.05, "eat": 1.00, "litter": 1.08, "meat": 1.00, "hardy": 0.95, "heat": 1.0, "cold": 0.0, "note": "Good at everything, best at nothing", "perk": "Calm in a crowd: a pen holds a quarter more of them"},
 	"landrace": {"name": "Landrace", "local": false, "from": "europe", "home": "Denmark", "brand": "Long Meadow", "gift": {"tech": 0.2}, "growth": 1.06, "eat": 0.98, "litter": 1.28, "meat": 1.05, "hardy": 0.70, "heat": -1.0, "cold": 3.0, "note": "Long body and big litters, but delicate", "perk": "Grows 20% faster in a modern barn or with climate control"},
 	"duroc": {"name": "Duroc", "local": false, "from": "far", "home": "United States", "brand": "Red Barn", "gift": {"sire_growth": 0.10}, "growth": 1.30, "eat": 1.14, "litter": 0.80, "meat": 1.10, "hardy": 1.02, "heat": 0.0, "cold": 0.0, "note": "Grows fastest, smaller litters", "perk": "Piglets with a Duroc father grow 10% faster"},
-	"ningxiang": {"name": "Ningxiang", "local": true, "from": "china", "home": "Hunan, China", "brand": "Silver Collar", "gift": {"rough": 1.0}, "dear": true, "growth": 0.80, "eat": 0.80, "litter": 1.15, "meat": 1.25, "hardy": 1.15, "heat": 2.0, "cold": 0.0, "note": "Black and white lard pig that eats almost anything", "perk": "Grows at full speed on cheap kitchen scraps"},
+	"ningxiang": {"name": "Ningxiang", "local": true, "from": "china", "home": "Hunan, China", "brand": "Silver Collar", "gift": {"rough": 1.0}, "dear": true, "growth": 0.80, "eat": 0.80, "litter": 1.15, "meat": 1.25, "hardy": 1.15, "heat": 2.0, "cold": 0.0, "note": "Black and white lard pig that eats almost anything", "perk": "Grows at full speed on the cheapest feed"},
 	"tongcheng": {"name": "Tongcheng", "local": true, "from": "china", "home": "Hubei, China", "brand": "Tea Hill", "gift": {"prrs": 0.8}, "growth": 0.84, "eat": 0.84, "litter": 1.13, "meat": 1.20, "hardy": 1.30, "heat": 2.0, "cold": 0.0, "note": "Good mothers and fine meat, but not a fast grower", "perk": "Hardly ever catches blue ear disease"},
 	"rongchang": {"name": "Rongchang", "local": true, "from": "china", "home": "Chongqing, China", "brand": "Panda Eye", "gift": {"bristle": 18.0}, "growth": 0.82, "eat": 0.82, "litter": 0.95, "meat": 1.18, "hardy": 1.15, "heat": 2.0, "cold": 0.0, "note": "White pig with black patches round the eyes", "perk": "Its bristles make fine brushes, and bring in extra money with every pig"},
 	"laiwu": {"name": "Laiwu", "local": true, "from": "china", "home": "Shandong, China", "brand": "Snowflake", "gift": {"marble": 0.2}, "dear": true, "growth": 0.74, "eat": 0.80, "litter": 1.10, "meat": 1.45, "hardy": 1.25, "heat": 0.0, "cold": -6.0, "note": "Black pig, known for very marbled pork", "perk": "In your own factory its meat sells for 20% more"},
@@ -75,7 +75,7 @@ static var PLANS := {
 	"large_white": {"level": "Medium", "name": "The big barn farm", "idea": "Large Whites stay calm in a crowd. Build a few big pens, fill them up, then turn them into modern barns.", "father": "duroc", "pens": 3, "size": [6, 5], "mothers": 6, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["barn", "line", "robot"], "vet": false, "sell": "Sign big contracts with supermarkets and exporters."},
 	"landrace": {"level": "Harder", "name": "The high-tech farm", "idea": "Landrace grow 20% faster in a modern barn, but fall ill easily. Go for technology and vaccines early.", "father": "duroc", "pens": 3, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["barn", "camera", "climate"], "vet": true, "sell": "Sign supermarket and export contracts."},
 	"duroc": {"level": "Medium", "name": "The quick-sale farm", "idea": "Duroc grow fastest. Buy half-grown pigs, sell them soon after and repeat. Keep only a couple of mothers.", "father": "duroc", "pens": 4, "size": [5, 4], "mothers": 3, "gear": [["grow", "fan"], ["grow", "latch"]], "tech": ["line", "forecast"], "vet": false, "sell": "Take short contracts with the butcher. You can always fill them in time."},
-	"ningxiang": {"level": "Easy start", "name": "The thrifty farm", "idea": "Feed is your biggest cost, and Ningxiang do well on the cheapest there is. Switch to kitchen scraps in Supplies.", "father": "duroc", "pens": 4, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["line", "robot"], "vet": false, "sell": "Sign ham contracts, and sell the rest at the market."},
+	"ningxiang": {"level": "Easy start", "name": "The thrifty farm", "idea": "Feed is your biggest cost, and Ningxiang do well on the cheapest there is. Choose the cheap recipe in Feed, and add sweet potato.", "father": "duroc", "pens": 4, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["line", "robot"], "vet": false, "sell": "Sign ham contracts, and sell the rest at the market."},
 	"tongcheng": {"level": "Easy start", "name": "The healthy farm", "idea": "Blue ear disease, the illness farmers fear most after swine fever, hardly touches them. Save on vaccines and raise big litters.", "father": "duroc", "pens": 4, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["line", "barn"], "vet": false, "sell": "Sign ham and supermarket contracts."},
 	"rongchang": {"level": "Easy start", "name": "The brush farm", "idea": "Every pig you sell brings bristle money too, whatever pork costs. Many pigs, sold often, suit you best.", "father": "duroc", "pens": 4, "size": [5, 5], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "fan"]], "tech": ["line", "robot"], "vet": false, "sell": "Sell a few pigs every few minutes. Do not wait for the perfect price."},
 	"laiwu": {"level": "Medium", "name": "The marbled pork farm", "idea": "Laiwu grow slowly, but cooks pay well for the marbling. Aim for your own meat factory, where they earn 20% more.", "father": "laiwu", "pens": 4, "size": [5, 4], "mothers": 5, "gear": [["mother", "lamp"], ["grow", "ball"]], "tech": ["genes", "robot"], "vet": false, "sell": "Sign ham and restaurant contracts."},
@@ -145,6 +145,18 @@ static var LEVELS := {
 	"mother": [
 		{"name": "Birthing suite", "base": 250, "tile": 35, "tech": "barn", "text": "Warm floors. Bigger litters, and far fewer newborns are lost."},
 		{"name": "Smart nursery", "base": 700, "tile": 90, "tech": "smart", "text": "Helps every birth, feeds, cleans and sets the temperature by itself."}],
+	"finish": [
+		{"name": "Slatted finishing barn", "base": 250, "tile": 18, "tech": "", "text": "Muck falls through the floor. Holds 15% more pigs, stays cleaner, and is washed in half the time."},
+		{"name": "Smart finishing barn", "base": 700, "tile": 38, "tech": "scale", "text": "Holds 30% more pigs than a plain barn, and they grow 6% faster. Cameras, cool air and feeders work together."}],
+	"nursery": [
+		{"name": "Warm-floor nursery", "base": 250, "tile": 18, "tech": "", "text": "Piglets lie on a warm, dry floor. Holds 15% more, stays cleaner, and is washed in half the time."},
+		{"name": "Smart nursery barn", "base": 650, "tile": 38, "tech": "feedai", "text": "Holds 30% more piglets than a plain nursery, and they grow 6% faster."}],
+	"breed": [
+		{"name": "Slatted breeding barn", "base": 250, "tile": 18, "tech": "", "text": "Holds 15% more mothers, stays cleaner, and is washed in half the time."},
+		{"name": "Smart breeding barn", "base": 650, "tile": 35, "tech": "camera", "text": "Holds 30% more mothers than a plain barn. Cameras see how each of them is doing."}],
+	"farrow": [
+		{"name": "Warm-floor birth barn", "base": 300, "tile": 20, "tech": "", "text": "A warm floor for the piglets, a cool one for the mother. More newborns live, and they grow 8% faster."},
+		{"name": "Smart birth barn", "base": 700, "tile": 40, "tech": "ears", "text": "Hears when a mother starts and when a piglet is stuck, and helps every birth by itself."}],
 	"feed": [{"name": "Feed silo", "base": 400, "tile": 40, "tech": "", "text": "Holds two and a half times more, and bulk feed costs 8% less."}],
 	"vet": [{"name": "Animal clinic", "base": 700, "tile": 60, "tech": "camera", "text": "Vaccines cost a third less, and cures are twice as fast."}],
 	"office": [{"name": "Control room", "base": 900, "tile": 60, "tech": "", "text": "Screens for every barn. Your team works 5% faster, and new technology takes a quarter less time."}],
@@ -176,11 +188,6 @@ static var TECH := {
 }
 
 ## ---- Business
-static var SUPPLIERS := {
-	"scraps": {"name": "Kitchen scraps", "price": 10, "growth": 0.90, "risk": 1.25, "text": "Cheap. Pigs grow 10% slower and fall ill a little more often."},
-	"mill": {"name": "Village mill", "price": 14, "growth": 1.00, "risk": 1.00, "text": "Good plain feed."},
-	"factory": {"name": "Factory feed", "price": 18, "growth": 1.10, "risk": 0.95, "text": "Dearer. Pigs grow 10% faster."},
-}
 static var DIETS := {
 	"fast": {"name": "Grow fast", "growth": 1.12, "eat": 1.32, "text": "12% faster growth for a third more feed"},
 	"normal": {"name": "Normal", "growth": 1.0, "eat": 1.0, "text": "Plain and steady"},
@@ -203,11 +210,16 @@ static var BUYERS := {
 	"table": {"name": "Old Breeds Kitchen", "text": "A group of restaurants that cooks rare breeds, and pays for the flavour.", "share": [0.20, 0.45], "days": [90.0, 140.0], "rate": [1.22, 1.36], "kg": 105, "rep": 0, "grade": 0, "breeds": ["laiwu", "luchuan", "tibetan", "bama", "berkshire", "tamworth", "spots", "saddleback", "iberian", "mangalica", "mong_cai", "kunekune"], "mood": 0.0, "fine": 0.05},
 	"hotel": {"name": "Lotus Hotel", "text": "Pays well for happy pigs.", "share": [0.15, 0.35], "days": [70.0, 110.0], "rate": [1.28, 1.42], "kg": 105, "rep": 65, "grade": 0, "breeds": [], "mood": 0.6, "fine": 0.10},
 	"export": {"name": "Harbour Export", "text": "Very big orders for lean, fast-growing breeds.", "share": [0.80, 1.30], "days": [140.0, 200.0], "rate": [1.18, 1.30], "kg": 110, "rep": 70, "grade": 1, "breeds": ["large_white", "landrace", "duroc", "pietrain", "hampshire", "berkshire"], "mood": 0.0, "fine": 0.15},
+	"island": {"name": "Pearl Island Markets", "text": "Buys from across the sea, and only from farms with a clean farm certificate.", "share": [0.30, 0.55], "days": [100.0, 150.0], "rate": [1.26, 1.40], "kg": 105, "rep": 0, "grade": 0, "breeds": [], "mood": 0.0, "fine": 0.10, "permit": "safe"},
+	"breeders": {"name": "Breeders' Union", "text": "A few happy, healthy pigs to breed from, at about twice the price.", "share": [0.04, 0.09], "days": [80.0, 120.0], "rate": [1.95, 2.25], "kg": 105, "rep": 0, "grade": 0, "breeds": [], "mood": 0.55, "fine": 0.0, "permit": "breeder"},
+	"wedding": {"name": "Grandma Liu", "text": "Three fat pigs for a wedding.", "share": [0.02, 0.02], "days": [60.0, 60.0], "rate": [1.55, 1.70], "kg": 100, "rep": 0, "grade": 0, "breeds": [], "mood": 0.0, "fine": 0.0, "permit": "call"},
 	"green": {"name": "Green Basket", "text": "Pays very well, but only buys from farms with an A from the inspector.", "share": [0.20, 0.40], "days": [80.0, 120.0], "rate": [1.45, 1.60], "kg": 105, "rep": 0, "grade": 0, "breeds": [], "mood": 0.6, "fine": 0.10, "mark": "A"},
 }
 
 const SACK_KG := 50.0
 const AID_WAIT := 120.0       # seconds between rescues from the neighbour
+const RESCUE := {"wait": 40.0, "rep": 1.5}      # how long a farm may be below zero before the bank steps in, and what it costs of the good name
+const STANDBY := 0.2          # an empty, washed barn has its fans turned down to this share of the power (an estimate)
 const CART := 10.0
 const STORE_PER_TILE := 12
 const MED_PRICE := 16
@@ -222,6 +234,12 @@ static var ILLS := {
 	"edema": {"name": "Oedema disease", "short": "oedema", "drain": 0.38, "spread": 0.4, "text": "Strikes the strongest young pigs soon after weaning, often on rich feed. Swollen eyelids and a drunken walk. It can kill quickly, so treat it at once."},
 	"dysentery": {"name": "Swine dysentery", "short": "dysentery", "drain": 0.29, "spread": 1.5, "text": "Bloody diarrhoea and weight loss. It spreads through muck and dirty boots. None of the vaccines here cover it, so clean pens are the protection."},
 	"wound": {"name": "Infected wound", "short": "wound", "drain": 0.20, "spread": 0.0, "text": "Follows an operation now and then, more often in a dirty pen. Penicillin clears it up."},
+	"ped": {"name": "Piglet diarrhoea", "short": "piglet diarrhoea", "drain": 0.10, "spread": 0.0, "text": "Porcine epidemic diarrhoea, a virus. Watery diarrhoea in pigs of every age. Older pigs are well within a week, but newborns dry out, and most of them die. Water with salts saves some. Close the birth barn at once."},
+	"fmd": {"name": "Foot-and-mouth disease", "short": "foot-and-mouth", "drain": 0.12, "spread": 0.0, "text": "Blisters on the snout and feet. The whole pen goes lame at once and does not want to stand. There is no treatment, and the law says it must be reported. It is harmless to people."},
+	"flu": {"name": "Swine flu", "short": "flu", "drain": 0.06, "spread": 0.0, "text": "Fever, a hard cough, and a whole barn lying down within days. Nearly every pig is well again after a week of rest. No drug kills the virus. They lose time, so they sell later."},
+	"pcv": {"name": "Circovirus", "short": "circovirus", "drain": 0.10, "spread": 0.5, "text": "Growing pigs turn pale and thin while the others grow on. Some die, and some stay small. No drug helps. One jab as a piglet prevents nearly all of it."},
+	"parvo": {"name": "Parvovirus", "short": "parvovirus", "drain": 0.0, "spread": 0.0, "text": "The mother looks well, but part of her litter is lost before birth. It mostly hits first-time mothers. There is no treatment, only a vaccine before she goes to a father."},
+	"worms": {"name": "Worms and mange", "short": "worms", "drain": 0.0, "spread": 0.0, "text": "Roundworms inside, mites on the skin. Pigs scratch and rub, and up to an eighth of their growth is lost. Nobody dies, so it is easy to miss. Treat the whole pen at once."},
 	"asf": {"name": "African swine fever", "short": "swine fever", "drain": 1.1, "spread": 0.0, "text": "High fever, dark red ears and belly, no appetite. Nearly every pig that catches it dies, and there is no cure. It is harmless to people. It only comes during an outbreak."},
 }
 ## What the made-up illnesses of older saves have become.
@@ -304,11 +322,11 @@ static var CO_GOALS := [
 	{"name": "Be number one", "done": "Nobody in the country raises more pigs than you", "rank": 1, "gift": 0},
 ]
 static var GOALS := [
-	{"name": "Earn your farm licence", "done": "You earned your farm licence", "money": 10000, "sold": 40, "rep": 60, "tech": 0, "deals": 0, "gift": 0},
-	{"name": "Become a modern farm", "done": "You run a modern farm", "money": 20000, "sold": 150, "rep": 70, "tech": 4, "deals": 3, "gift": 2000},
-	{"name": "Become a pork company", "done": "You run a pork company", "money": 60000, "sold": 400, "rep": 80, "tech": 9, "deals": 10, "gift": 8000},
-	{"name": "Own the whole chain", "done": "Your pork goes from birth to the shop", "money": 100000, "sold": 600, "rep": 80, "tech": 9, "deals": 10, "line": 150, "gift": 12000},
-	{"name": "Build a famous brand", "done": "Everybody knows your brand", "money": 200000, "sold": 900, "rep": 85, "tech": 10, "deals": 10, "line": 400, "fame": 60, "gift": 30000},
+	{"name": "Earn your farm licence", "done": "You earned your farm licence", "worth": 30000, "sold": 40, "rep": 60, "tech": 0, "deals": 0, "gift": 0},
+	{"name": "Become a modern farm", "done": "You run a modern farm", "worth": 75000, "sold": 150, "rep": 70, "tech": 4, "deals": 3, "gift": 2000},
+	{"name": "Become a pork company", "done": "You run a pork company", "worth": 150000, "sold": 400, "rep": 80, "tech": 9, "deals": 10, "gift": 8000},
+	{"name": "Own the whole chain", "done": "Your pork goes from birth to the shop", "worth": 200000, "sold": 600, "rep": 80, "tech": 9, "deals": 10, "line": 150, "gift": 12000},
+	{"name": "Build a famous brand", "done": "Everybody knows your brand", "worth": 400000, "sold": 900, "rep": 85, "tech": 10, "deals": 10, "line": 400, "fame": 60, "gift": 30000},
 ] + CO_GOALS
 static var STEPS := [
 	["pen", "Build a growing pen", "Open Build, pick Growing pen, then drag out at least 4 by 4 tiles.", 0],
@@ -328,6 +346,7 @@ static var STEPS := [
 ]
 
 static var TIPS := {
+	"raise": "These pigs belong to another company. They pay for the feed, and you are paid when the lorry comes back for them. Healthy pigs earn a bonus, and every pig that dies costs you a fine.",
 	"wash": "A barn is empty. Wash it before the next group moves in, or they catch whatever the last one left behind. Your team does it unless you are short of hands.",
 	"shower": "Everybody showers and changes into clean clothes on the way in and out of every barn. Germs travel on hair, hands and boots, so one person who skips it can make a whole barn ill.",
 	"carried": "Somebody carried an illness from one barn into another on their clothes. If everybody showers in and out of every barn, that stops. You choose the rule in Control.",
@@ -343,7 +362,7 @@ static var TIPS := {
 	"order": "The butcher has placed a festival order. Sell enough healthy pigs before it ends and you earn a bonus.",
 	"broke": "Running out of money? Open Money to borrow from the bank. You pay it back from later sales.",
 	"tab": "You were short of cash, so the mill let you pay for this feed later. It takes a quarter of each sale until you are even.",
-	"hungry": "The feed store is nearly empty. Order more in Supplies, or let Autopilot do it.",
+	"hungry": "The feed store is nearly empty. Order more in Feed, or let Autopilot do it.",
 	"full": "Piglets are old enough to leave their mother, but every growing pen is full. Sell pigs or build another pen.",
 	"plague": "African swine fever has been found nearby, and nothing cures it. Open Care to see the ways it can get in, and close them before it arrives.",
 	"plague_here": "African swine fever is on your farm. It hides for a few days before you can see it. Test the pen to find most of the hidden cases, or clear the whole pen to stop it there for certain.",
@@ -483,7 +502,7 @@ static var LINES := {
 	"large_white": {"level": "Easy start", "name": "The volume line", "crates": 6, "birth": [5, 6], "idea": "Large Whites are calm in a crowd, and a barn holds more of them than of any other breed. Build big and fill every place.", "ai": ["ears", "scale", "camera", "feedai"]},
 	"landrace": {"level": "Easy start", "name": "The high-tech line", "crates": 6, "birth": [5, 6], "idea": "Landrace grow 20% faster in a modern barn, but fall ill easily. Buy microphones, cameras and air filters first.", "ai": ["ears", "camera", "scale", "feedai"], "filter": true},
 	"duroc": {"level": "Medium", "name": "The fast line", "crates": 8, "birth": [9, 4], "idea": "Duroc grow fastest but have small litters. Keep more mothers, and buy in young pigs whenever a barn stands empty.", "ai": ["scale", "feedai", "ears", "camera"], "most": 3, "groups": 5},
-	"ningxiang": {"level": "Easy start", "name": "The thrifty line", "crates": 6, "birth": [5, 6], "idea": "Ningxiang grow as fast on kitchen scraps as on good feed. Use Duroc fathers, and choose scraps in Supplies.", "ai": ["scale", "feedai", "camera", "ears"], "father": "duroc"},
+	"ningxiang": {"level": "Easy start", "name": "The thrifty line", "crates": 6, "birth": [5, 6], "idea": "Ningxiang grow as fast on cheap feed as on rich feed. Use Duroc fathers, and choose the cheap recipe in Feed.", "ai": ["scale", "feedai", "camera", "ears"], "father": "duroc"},
 	"tongcheng": {"level": "Easy start", "name": "The healthy line", "crates": 6, "birth": [5, 6], "idea": "Blue ear disease is what empties big barns, and Tongcheng hardly catch it. Leave the microphones for later.", "ai": ["scale", "feedai", "camera", "ears"]},
 	"rongchang": {"level": "Easy start", "name": "The brush line", "crates": 6, "birth": [5, 6], "idea": "Bristle money comes with every pig, so keep the groups moving and never leave a barn empty.", "ai": ["scale", "feedai", "ears", "camera"]},
 	"laiwu": {"level": "Medium", "name": "The marbled line", "crates": 6, "birth": [5, 6], "idea": "Use Duroc fathers to grow faster and keep half of the marbling. Your own factory is where it pays.", "ai": ["ears", "scale", "camera", "feedai"], "father": "duroc", "finish": 3, "most": 5, "groups": 5},
@@ -513,11 +532,11 @@ const SITE := {
 const SITE_WIDE := {"surgery": [[1, 8]], "finish": [[0, 0], [8, 0], [16, 0]], "nursery": [[24, 1], [24, 8]], "breed": [[16, 7], [8, 7]], "farrow": [[19, 15], [10, 15]]}
 const SITE_SIZE := {"surgery": [4, 3], "finish": [8, 6], "nursery": [6, 5]}
 static var GOALS_MODERN := [
-	{"name": "Get the whole line running", "done": "Your farm runs from birth to market", "money": 30000, "sold": 100, "rep": 60, "tech": 1, "deals": 0, "gift": 0},
-	{"name": "Become an AI farm", "done": "You run an AI farm", "money": 80000, "sold": 450, "rep": 70, "tech": 5, "deals": 3, "gift": 6000},
-	{"name": "Become an industrial producer", "done": "You run an industrial pig company", "money": 250000, "sold": 1300, "rep": 80, "tech": 9, "deals": 10, "gift": 25000},
-	{"name": "Own the whole chain", "done": "Your pork goes from birth to the shop", "money": 300000, "sold": 1800, "rep": 80, "tech": 10, "deals": 10, "line": 500, "gift": 30000},
-	{"name": "Build a famous brand", "done": "Everybody knows your brand", "money": 500000, "sold": 2600, "rep": 85, "tech": 11, "deals": 12, "line": 1200, "fame": 70, "gift": 60000},
+	{"name": "Get the whole line running", "done": "Your farm runs from birth to market", "worth": 100000, "sold": 100, "rep": 60, "tech": 1, "deals": 0, "gift": 0},
+	{"name": "Become an AI farm", "done": "You run an AI farm", "worth": 240000, "sold": 450, "rep": 70, "tech": 5, "deals": 3, "gift": 6000},
+	{"name": "Become an industrial producer", "done": "You run an industrial pig company", "worth": 600000, "sold": 1300, "rep": 80, "tech": 9, "deals": 10, "gift": 25000},
+	{"name": "Own the whole chain", "done": "Your pork goes from birth to the shop", "worth": 750000, "sold": 1800, "rep": 80, "tech": 10, "deals": 10, "line": 500, "gift": 30000},
+	{"name": "Build a famous brand", "done": "Everybody knows your brand", "worth": 1000000, "sold": 2600, "rep": 85, "tech": 11, "deals": 12, "line": 1200, "fame": 70, "gift": 60000},
 ] + CO_GOALS
 static var STEPS_MODERN := [
 	["finish", "Build a finishing barn", "Open Build and choose \"Build it\". A whole group grows to market weight here.", 0],
@@ -541,7 +560,7 @@ static var STEPS_MODERN := [
 ## meloxicam, which is the European label (5 days). What a real vet picks depends on the case; here each disease has one drug that fits it.
 const CURES := {
 	"prrs": ["meloxicam", 5.0], "pneumonia": ["florfenicol", 14.0], "erysipelas": ["penicillin", 0.0], "edema": ["enrofloxacin", 10.0],
-	"dysentery": ["lincomycin", 2.0], "wound": ["penicillin", 0.0],
+	"dysentery": ["lincomycin", 2.0], "wound": ["penicillin", 0.0], "ped": ["water with salts", 0.0],
 }
 static var CURE_WAYS := {
 	"right": {"name": "The right drug", "price": 16, "text": "$16 a dose. It works, and most pigs can be sold again within two weeks."},
@@ -797,3 +816,64 @@ static var DINNER := [
 	"You talked about piglets until the fish was cold.", "The duck was excellent. The karaoke was not.", "You both agreed on one thing: feed is too dear.", "Somebody sang. It was you.",
 	"They paid. That worries you a little.", "You swapped photographs of your best pigs. Nobody mentioned the children.",
 ]
+
+## ---- More ways to grow. When the yard is full, the money is gone or a goal is still far away, there is always something else to do.
+## Prices, rents, yields and fees are estimates. What the farmer of a real contract farm earns: Wens pays 200 to 250 yuan a pig (finance.eastmoney.com, 2025).
+## One pig brings in-game about what a real one does in dollars, so the fee is about 30 dollars, and a little more here because time is short.
+const GROUND_ORDER := ["meadow", "south", "terrace"]
+static var GROUND := {
+	"meadow": {"name": "The west meadow", "buy": 6000, "rent": 130, "rect": Rect2i(-22, 0, 22, 14), "walk": [], "barns": true, "size": 0.45, "text": "Next to your yard. Room for up to six more barns, or a field until you need it."},
+	"south": {"name": "The field across the road", "buy": 8000, "rent": 170, "rect": Rect2i(0, 27, 30, 15), "walk": [Rect2i(19, 23, 3, 4)], "barns": true, "size": 0.60, "text": "Room for up to six barns, with a gate, boots and clothes of its own. Swine fever on one side of the road never reaches the other."},
+	"terrace": {"name": "The rice terraces", "buy": 3500, "rent": 80, "rect": Rect2i(0, -30, 30, 24), "walk": [], "barns": false, "size": 1.0, "text": "Too steep for barns. Grow your own pig feed, or rice and vegetables to sell. Muck from your pigs makes everything grow."},
+}
+const GROUND_DEAL := {"village": 0.45, "back": 0.80, "deposit": 3.0}       # village prices; what you get back; minutes of rent paid first
+const CROP_ORDER := ["maize", "rice", "greens"]
+static var CROPS := {
+	"maize": {"name": "Maize", "cost": 150, "mins": 6.0, "sacks": 84, "cash": 0, "len": 210.0, "text": "Goes into your feed store. What does not fit is sold."},
+	"rice": {"name": "Rice", "cost": 180, "mins": 8.0, "sacks": 0, "cash": 1650, "len": 280.0, "text": "The most money, and the longest wait."},
+	"greens": {"name": "Vegetables", "cost": 90, "mins": 3.0, "sacks": 0, "cash": 470, "len": 160.0, "text": "Quick money. The village gets the first basket, and likes you for it."},
+}
+const FIELD := {"pigs": 90.0, "bare": 0.55, "wave": 0.30, "smell": 0.88}      # pigs that feed a whole field; the harvest without any muck; how far prices swing
+const HERD_MOST := 900                    # the manager stops building more places here
+const MORE := [1.0, 1.15, 1.30]            # places in a barn, by level
+const MORE_TOP := 1.60                     # and never more than this, however it is packed
+const WARM_KIDS := 1.08
+
+## Raising pigs that belong to somebody else.
+static var RAISE := {
+	"young": {"name": "Young pigs", "fee": 46, "age": [58.0, 68.0], "text": "From 30 kg to market weight."},
+	"half": {"name": "Half-grown pigs", "fee": 25, "age": [98.0, 108.0], "text": "Only the last part. Less money, and sooner."},
+}
+const RAISING := {"up": 0.30, "ok": 0.03, "fine": 30, "bonus": 0.10, "trust": 0.04, "top": 0.24, "every": 100.0}
+const RAISE_BREED := {"ladle": "large_white", "banyan": "landrace", "lantern": "duroc", "comet": "duroc", "cloud": "landrace", "hill": "berkshire"}
+
+## Four permits, in any order. Each opens a new way to earn. Real ones: the disease prevention certificate, the environment permit, the breeding stock licence
+## and the slaughter licence. Fees and incomes are estimates.
+const PERMIT_ORDER := ["safe", "green", "breeder", "meat"]
+static var PERMITS := {
+	"safe": {"name": "Clean farm certificate", "fee": 900, "text": "Shows that no illness comes in or goes out.", "opens": "Pearl Island Markets buy from you, for about 30% more than the market."},
+	"green": {"name": "Green farm permit", "fee": 700, "text": "Shows that your muck goes to good use and does not trouble the village.", "opens": "You sell fertiliser: $0.35 a minute for every pig you keep."},
+	"breeder": {"name": "Breeding licence", "fee": 1200, "text": "Lets you sell pigs for breeding, not only for meat.", "opens": "Breeders order a few of your best pigs, for about twice the price."},
+	"meat": {"name": "Meat licence", "fee": 0, "text": "Lets you slaughter and sell your own pork.", "opens": "Your own meat factory, down the road."},
+}
+const PERMIT := {"wait": 60.0, "village": 0.45, "muck": 0.35, "plant": 2, "company": 3, "mood": 45.0, "mums": {"modern": 8, "village": 3}}    # two permits open the factory land, three the company
+
+## Phone calls. Every one has an answer that costs nothing, and nobody minds when you do not pick up.
+const RING := {"first": 100.0, "gap": [110.0, 190.0], "left": 60.0}
+## A day's work for somebody else, when there is nothing else you can pay for. An estimate.
+const LEND := {"secs": 80.0, "village": 70, "modern": 150}
+static var RINGS := {
+	"brewer": {"who": "Old Brewery", "line": "We have warm barley left over, and it goes off tonight. Good pig feed. Do you want it?"},
+	"wedding": {"who": "Grandma Liu", "line": "My grandson is getting married! We need three fat pigs, and I will not have them from anybody else."},
+	"school": {"who": "The village school", "line": "Class 3B has never seen a real pig. May we come and look? They promise not to scream."},
+	"melon": {"who": "A melon farmer", "line": "My melons are hungry, and I hear you have muck. Lots of it. May I?"},
+	"break": {"who": "A lorry driver", "line": "My engine is dead, right outside your gate, and I have a load of young pigs in the back. Help!"},
+	"power": {"who": "The power company", "line": "It is a hot day and everybody has the air conditioning on. Switch off half your fans for two minutes, and we pay you."},
+	"star": {"who": "Xiao Mei, two million followers", "line": "Hi hi hi! I film cute animals. Are your pigs cute? Can I come now? I am already at the gate."},
+	"hand": {"who": "Crooked Hill Farm", "line": "Two mothers giving birth, one pair of hands. Can you send somebody over for a few minutes? I pay. And there is soup."},
+	"student": {"who": "The vet school", "line": "One of our students has to look at real pigs before the exam. She is very careful. Nearly always."},
+	"cover": {"who": "Lucky Cat Insurance", "line": "Pigs fall ill. It happens. For a small sum, it does not have to be your problem for the next ten minutes."},
+	"film": {"who": "A film crew", "line": "We need a farmyard for one scene. There is a car chase in it. A small one."},
+	"bank": {"who": "The village bank", "line": "Quiet day here. Pay back part of your loan now, and we forget a tenth of it."},
+	"scales": {"who": "The market inspector", "line": "Somebody bet me that nobody here can guess the weight of a pig. Shall I bring the scales?"},
+}

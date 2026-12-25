@@ -38,7 +38,7 @@ func lock_at(r) -> Dictionary:
 	for q in s.rooms: taken[_tile(door_pos(q) + Vector2(SIDES[q.side]))] = true
 	for k in [1, -1, 2, -2, 3, -3]:
 		var t: Vector2 = d + along * k; var o := t + out; var q := Vector2i(floori(o.x), floori(o.y))
-		if not Rect2(r.x, r.y, r.w, r.h).has_point(t) or q.x < 0 or q.y < 0 or q.x >= D.W or q.y >= D.H + D.LANE or taken.has(q) or room_at(q): continue
+		if not Rect2(r.x, r.y, r.w, r.h).has_point(t) or not on_ground(q) or taken.has(q) or room_at(q): continue
 		best = {"in": t, "cab": o, "wait": d + out, "face": out, "cabin": true}; break
 	if best.is_empty(): best = {"in": d, "cab": d + out, "wait": d + out, "face": out, "cabin": false}       # no room beside the gate: they wash at the gate
 	_locks[r.id] = best; return best
@@ -131,7 +131,7 @@ func _walk_in(w, r) -> void:
 	var list: Array = _by.get(r.id, []).filter(func(p): return p.ill == "" and not p.mum and not p.away and not p.sale and not p.has("gone") and s.t > p.safe and not protected(p, w.bug))
 	if list.is_empty(): return
 	var from = room(w.from); s.hyg.spread += 1; _tip("carried")
-	for i in 1 + int(list.size() * D.HYG.many): var p = list.pop_at(rng.randi() % list.size()); p.ill = w.bug; p.ill_t = 0.0; _show_ill(p)
+	for i in 1 + int(list.size() * D.HYG.many): var p = list.pop_at(rng.randi() % list.size()); _catch(p, w.bug, {"way": "boots", "who": w.name, "you": w.you, "room": w.from})
 	_say("carried", {"name": w.name, "you": w.you, "from": room_name(from) if from else "", "to": room_name(r), "room": r.id, "ill": D.ILLS[w.bug].short})
 func _tick_care(dt: float) -> void:
 	super(dt)

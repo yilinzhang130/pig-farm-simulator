@@ -221,7 +221,6 @@ func _contact(way: String, ids := []) -> void:
 	var risk: float = D.CONTACT[way]
 	if way in ["feed", "market"] and has_guard("wheel"): risk *= 0.15
 	if way == "pigs" and has_guard("wheel"): risk *= 0.5         # washing the lorry does nothing for what the pigs carry inside
-	if way == "feed" and s.supplier == "scraps": risk *= 1.8     # feeding scraps is one of the ways the real disease travels
 	if way == "stray" and fenced(): risk *= 0.3
 	if rng.randf() >= risk: return
 	if way == "pigs" and ids: var p = pig(ids[rng.randi() % ids.size()]); if p: _infect(p); return
@@ -302,6 +301,7 @@ func _quarantine(ids: Array) -> void:
 	var r = quarantine_for(ids.size()); if r == null: return
 	for id in ids: var p = pig(id); if p: p.back = p.room; p.room = r.id; p.hold = s.t + D.PLAGUE.hold + 6.0
 	_say("quarantine", {"n": ids.size()})
+func _kept_for(_p, r) -> bool: return space(r) > 0
 func _tick_quarantine(r, _dt: float) -> void:
 	var here: Array = _by.get(r.id, []); var bad: bool = here.any(func(p): return p.ill == "asf")
 	for p in here:
@@ -309,7 +309,7 @@ func _tick_quarantine(r, _dt: float) -> void:
 		if bad: p.hold = maxf(p.hold, s.t + D.PLAGUE.hatch[1] + 6.0)     # one case, and the wait starts again for the rest
 		if s.t < p.hold or p.away or p.ill == "asf": continue
 		var home = room(p.back); p.back = 0
-		if home != null and space(home) > 0: _send(p, home.id); continue
+		if home != null and _kept_for(p, home): _send(p, home.id); continue
 		var kind: String = {"sow": "mother", "boar": "boar"}.get(p.kind, "grow")
 		for q in rooms_of(kind) + rooms_of({"sow": "breed", "boar": "boar"}.get(p.kind, "finish")): if space(q) > 0: _send(p, q.id); break
 func _lose(p, piglet := false) -> void:

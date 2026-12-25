@@ -128,7 +128,7 @@ func open_room(id: int) -> void:
 			if list: _sell_all(list)
 			if kept.values().size() and here.any(func(p): return kept.has(p.id)): say(T("Some pigs here are kept back for your contracts."), DIM, 13)
 			if not farm.s.tech.has("scale"): say(T("Without camera scales your team guesses weights, and is up to 9% out."), DIM, 13)
-		if r.kind in ["nursery", "finish"]: head(T("Diet")); add(choice(D.DIETS.keys().map(func(k): return [k, D.DIETS[k].name]), r.diet, func(k): r.diet = k; farm.s.auto.diet = false; main.sound.play("click"); refresh())); say(D.DIETS[r.diet].text + T("."), DIM, 13)
+		if r.kind in ["nursery", "finish"]: head(T("How much feed")); add(choice(D.DIETS.keys().map(func(k): return [k, D.DIETS[k].name]), r.diet, func(k): r.diet = k; farm.s.auto.diet = false; main.sound.play("click"); refresh())); say(D.DIETS[r.diet].text + T("."), DIM, 13)
 		gear_row(r)
 		if not here.is_empty(): vaccines(id)
 		var adults: Array = farm.adults_in(id)

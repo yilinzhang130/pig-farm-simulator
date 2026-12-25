@@ -10,6 +10,18 @@
 
 **English:** Unpack and open it. Your computer warns you the first time, because the game carries no paid developer signature. On Windows choose *More info*, then *Run anyway*. On a Mac try to open it once, then choose *Open Anyway* in *System Settings › Privacy & Security*.
 
-**New in 0.3.0:** the game has music. A country tune on guitar and harmonica plays on the start screen, and a slower version comes and goes on the farm. The button with the note turns only the music off. An AI wrote the tunes; the instruments are real recordings. 新增乡村风格的音乐：开始界面有主题曲，猪场里偶尔响起它的慢版。点音符按钮可以单独关掉音乐。曲子由AI创作，乐器是真实录音。
+**New in 0.4.0**
+
+- **Illness you can watch.** Press H for the Health view: who is ill, who can catch it, and why. Six more real diseases, each with its own decision, among them foot-and-mouth disease, swine flu and piglet diarrhoea.
+- **Feed is a strategy.** Seven ingredients with moving prices, a recipe for every age, silos against damp, and your own feed mill. One button follows the advice, or autopilot runs it all.
+- **Always something next.** More land to buy or rent, your own fields, pigs to raise for other companies, four permits, better barns, and a telephone that rings with small decisions.
+- Farms from 0.3.0 open and carry on. The game tells you what is new.
+
+**0.4.0 新内容**
+
+- **看得见的疫病。** 按H键打开疫病视图：谁病了、谁会被传染、为什么。新增六种真实猪病，包括口蹄疫、猪流感和流行性腹泻，每一种都要你做不同的决定。
+- **饲料要动脑筋。** 七种原料各有行情，每个年龄段有自己的配方，筒仓防潮，还能建自己的饲料加工房。可以一键照建议做，也可以全部交给自动托管。
+- **总有下一步。** 可以买地租地、自己种地、替别的公司代养、申请四种许可、升级猪舍，还有会响的电话等你拿主意。
+- 0.3.0的猪场可以直接打开，继续养。游戏会告诉你有什么变化。
 
 This is an early version. Tell us what is boring, confusing or broken in the [issues](https://github.com/yilinzhang130/pig-farm-simulator/issues).

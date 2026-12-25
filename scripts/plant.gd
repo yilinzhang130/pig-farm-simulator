@@ -1,4 +1,4 @@
-extends "res://scripts/vet.gd"
+extends "res://scripts/feed.gd"
 ## The meat factory down the road: live pigs in at one end, and meat, sausage, bacon and aged ham out at the other.
 ## It has a crew of its own, so your farm helpers stay with the pigs. While the player is away the line stands still, but hams go on ageing.
 ## Times are kept as moments on the farm's clock (s.t), so nothing here has to count for every ham or carcass.
@@ -29,9 +29,10 @@ func hall_at(at: Vector2) -> String:
 	if s.plant.own: for k in s.plant.halls: if (D.HALLS[k].at as Rect2).has_point(at): return k
 	return ""
 func on_plot(at: Vector2) -> bool: return D.PLOT.has_point(at)
+func plot_open() -> bool: return s.grade >= D.PLANT_FROM
 func why_not_plot() -> String:
 	if s.plant.own: return T("You already own this land")
-	if s.grade < D.PLANT_FROM: return T("First reach your goal: %s") % low(goals()[0].name)
+	if not plot_open(): return T("First reach your goal: %s") % low(goals()[0].name)
 	return T("Not enough money") if s.money < D.PLOT_COST else ""
 func buy_plot() -> String:
 	var why := why_not_plot(); if why: return why
@@ -84,7 +85,7 @@ func ask_licence() -> String:
 ## Everything that is still missing, in one go.
 func start_plant() -> String:
 	if s.plant.open: return T("Your factory is already open")
-	if not s.plant.own and s.grade < D.PLANT_FROM: return why_not_plot()
+	if not s.plant.own and not plot_open(): return why_not_plot()
 	if s.money < plant_start_cost(): return T("Not enough money")
 	if not s.plant.own: var why := buy_plot(); if why: return why
 	for k in plant_left(): var why := build_hall(k); if why: return why

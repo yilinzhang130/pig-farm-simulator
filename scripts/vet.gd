@@ -98,7 +98,7 @@ func _care_for(w, k) -> void:
 	if _to_cut(k):
 		k.cut = "cut"; _pay(D.CUT_COST + (D.PAIN_COST if s.vet.pain else 0.0), "care"); k.mood = maxf(0.0, k.mood - (0.10 if s.vet.pain else 0.35)); k.hp = maxf(40.0, k.hp - (3.0 if s.vet.pain else 12.0))
 		var r = room(k.room); if rng.randf() < 0.012 * (1.0 + 2.0 * (dirt(r) if r else 0.0)) * (1.0 if s.vet.pain else 1.6) / w.care: _get_wound(k)
-func _get_wound(p) -> void: if p.ill == "": p.ill = "wound"; p.ill_t = 0.0; _show_ill(p)
+func _get_wound(p) -> void: if p.ill == "": _catch(p, "wound")
 
 # ---------------------------------------------------------------- mothers: heat, timing and birth
 func recover(p) -> float: return D.RECOVER * (1.0 - gift(p, "rest"))
@@ -202,7 +202,7 @@ func _tick_pen(r, dt: float, away: bool) -> void:
 		if p.case: _tick_case(p, dt)
 		elif p.flaw and p.age > D.HERNIA.shows:
 			p.case = "hernia"
-		elif p.mum == 0 and p.age > D.PROLAPSE.from and p.age < D.PROLAPSE.to and p.ill != "asf":
+		elif p.mum == 0 and not p.has("guest") and p.age > D.PROLAPSE.from and p.age < D.PROLAPSE.to and p.ill != "asf":
 			var k: float = D.PROLAPSE.rate * (4.0 if p.ill in D.COUGH else 1.0) * (2.0 if strain(p, r) < -3.0 else 1.0) * (1.6 if r.crowd > 1.05 else 1.0)
 			if rng.randf() < k * dt: p.case = "prolapse"; p.case_t = 0.0; _tip("prolapse"); _say("prolapse", {"id": p.id, "name": p.name, "room": p.room})
 		if not p.female and p.mum == 0 and p.todo.is_empty() and not p.whole:
