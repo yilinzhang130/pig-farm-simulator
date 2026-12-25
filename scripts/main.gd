@@ -14,6 +14,7 @@ const Plant = preload("res://scripts/plantlook.gd")
 const Sound = preload("res://scripts/sound.gd")
 const Boards = preload("res://scripts/rivallook.gd")
 const Firm = preload("res://scripts/companylook.gd")
+const Spread = preload("res://scripts/spreadlook.gd")
 var save_path := "user://farm.save"
 
 var farm = Farm.new()
@@ -21,6 +22,7 @@ var ui
 var sound
 var plant
 var firm                      # the company: its sites and the map
+var spread                    # illness, drawn on the ground
 var cam: Camera3D
 var focus := Vector3(13, 0, 12)
 var yaw := 0.0
@@ -47,7 +49,7 @@ var _hidden_at := 0.0
 func _ready() -> void:
 	var to := Lang.saved(); for a in OS.get_cmdline_user_args(): if a.begins_with("--lang="): to = a.trim_prefix("--lang=")
 	Lang.use(to)
-	Scenery.build(self); plant = Plant.new(); plant.farm = farm; add_child(plant); firm = Firm.new(); firm.farm = farm; firm.visible = false; add_child(firm); get_viewport().size_changed.connect(_sharpness); _sharpness()
+	Scenery.build(self); plant = Plant.new(); plant.farm = farm; add_child(plant); spread = Spread.new(); spread.main = self; add_child(spread); firm = Firm.new(); firm.farm = farm; firm.visible = false; add_child(firm); get_viewport().size_changed.connect(_sharpness); _sharpness()
 	cam = Camera3D.new(); cam.fov = 26.0; cam.far = 400.0; add_child(cam)
 	ghost = Node3D.new(); add_child(ghost)
 	var t := TorusMesh.new(); t.inner_radius = 0.485; t.outer_radius = 0.515; ring = M.part(self, t, Vector3(0, 0.08, 0), M.mat(Color("f0c24a"), 0.5, 0.9)); ring.visible = false
@@ -119,8 +121,8 @@ func _process(dt: float) -> void:
 	_camera(dt); _watch(dt)
 	for z in Scenery.live(farm, 0.0 if paused else dt, _focus): if playing: sound.play(z, -3.0 if z == "bang" else 0.0)
 	sound.live(farm, dt, _focus, _far, Scenery.now.rain, paused or not playing)
-	_show_boards(dt); firm.live(0.0 if paused else dt); if firm.place != "farm": return      # the farm goes on, but nobody is looking
-	_show_rooms(); _show_showers(dt); _show_pigs(dt); _show_people(dt); plant.live(0.0 if paused else dt, _focus, _far); plant.after(0.0 if paused else dt); _show_lorries(dt); _show_ghost()
+	_show_boards(dt); firm.live(0.0 if paused else dt); spread.visible = firm.place == "farm"; if firm.place != "farm": return      # the farm goes on, but nobody is looking
+	_show_rooms(); _show_showers(dt); _show_pigs(dt); _show_people(dt); spread.live(ui.health); plant.live(0.0 if paused else dt, _focus, _far); plant.after(0.0 if paused else dt); _show_lorries(dt); _show_ghost()
 	_save_t += dt
 	if _save_t > 10.0: _save_t = 0.0; save()
 ## A sound from a building of the site you are looking at.
@@ -437,6 +439,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_Q: yaw -= PI / 4
 			KEY_E: yaw += PI / 4
 			KEY_SPACE: toggle_pause()
+			KEY_H: ui.health_view()
 	elif e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: far *= 0.93
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: far *= 1.07
@@ -564,7 +567,8 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"poured": _room_sound("pour", d.room, -5.0)
 		"truck": sound.at("lorry", D.TRUCK_STOP.x, D.TRUCK_STOP.y, -3.0)
 		"born": sound.at("baby", d.x, d.y, -3.0); ui.pop("+1", Vector3(d.x, 0.7, d.y), Color("e6c3bb"))
-		"ill": ui.note(T("%s has %s") % [d.name, d.ill], true)
+		"case": ui.new_case(d)
+		"story": ui.story_news(d)
 		"cured": sound.at("snort", d.x, d.y, -4.0); ui.pop(T("Cured"), Vector3(d.x, 0.9, d.y), Color("b5d6b4"))
 		"jabbed": sound.at("snort", d.x, d.y, -4.0); ui.pop(T("Protected"), Vector3(d.x, 0.9, d.y), Color("b3d0df"))
 		"mated": sound.at("nurse", d.x, d.y, -3.0); ui.pop(T("Expecting"), Vector3(d.x, 0.9, d.y), Color("e6c3bb"))
@@ -618,9 +622,6 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"group":
 			sound.play("grunt", -2.0); ui.note({"birth": T("%d mothers move to the %s"), "wean": T("%d piglets move to the %s"), "finish": T("%d pigs move to the %s")}[d.what] % [d.n, d.to.left(1).to_lower() + d.to.substr(1)] if d.n != 1 else T("One %s moves to the %s") % [{"birth": T("mother|moves"), "wean": T("piglet|moves"), "finish": T("pig|moves")}[d.what], d.to.left(1).to_lower() + d.to.substr(1)])
 		"lot_done": if d.lot.sold > 4: sound.play("coin", -6.0); ui.offer(T("A group of %d is sold. It made %s") % [d.lot.n, ui.cash(d.profit)], T("See"), ui.open_control)
-		"found":
-			if d.by == "": ui.note(T("%s has %s") % [d.name, d.ill], true)
-			else: ui.note(T("%s: %s has %s") % [{"ears": T("Microphones"), "camera": T("Camera"), "rover": T("Robot")}[d.by], d.name, d.ill], true)
 		"false_alarm": ui.note(T("False alarm. %s is healthy") % d.name)
 		"carried":
 			sound.play("no"); var how: String = T("You carried %s into %s: no shower") % [d.ill, d.to] if d.you else T("%s carried %s into %s: no shower") % [d.name, d.ill, d.to]

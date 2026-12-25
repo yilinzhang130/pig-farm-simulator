@@ -98,7 +98,7 @@ func _care_for(w, k) -> void:
 	if _to_cut(k):
 		k.cut = "cut"; _pay(D.CUT_COST + (D.PAIN_COST if s.vet.pain else 0.0), "care"); k.mood = maxf(0.0, k.mood - (0.10 if s.vet.pain else 0.35)); k.hp = maxf(40.0, k.hp - (3.0 if s.vet.pain else 12.0))
 		var r = room(k.room); if rng.randf() < 0.012 * (1.0 + 2.0 * (dirt(r) if r else 0.0)) * (1.0 if s.vet.pain else 1.6) / w.care: _get_wound(k)
-func _get_wound(p) -> void: if p.ill == "": p.ill = "wound"; p.ill_t = 0.0; _show_ill(p)
+func _get_wound(p) -> void: if p.ill == "": _catch(p, "wound")
 
 # ---------------------------------------------------------------- mothers: heat, timing and birth
 func recover(p) -> float: return D.RECOVER * (1.0 - gift(p, "rest"))

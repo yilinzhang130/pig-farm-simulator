@@ -1,4 +1,4 @@
-extends "res://scripts/vet.gd"
+extends "res://scripts/spread.gd"
 ## The meat factory down the road: live pigs in at one end, and meat, sausage, bacon and aged ham out at the other.
 ## It has a crew of its own, so your farm helpers stay with the pigs. While the player is away the line stands still, but hams go on ageing.
 ## Times are kept as moments on the farm's clock (s.t), so nothing here has to count for every ham or carcass.

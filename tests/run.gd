@@ -606,7 +606,7 @@ func t_diseases() -> void:
 	else: f.s.pigs[0].ill = "disco"; f.s.pigs[1].vac = {"balloon": [0.0, 1.0e9]}; f._fill(); ok(f.s.pigs[0].ill == "erysipelas" and f.s.pigs[1].vac.has("edema") and not f.s.pigs[1].vac.has("balloon"), "an older farm's illnesses become real ones")
 	finished += 1
 func _init() -> void:
-	var groups := ["tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
+	var groups := ["spread", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
 	var pick := OS.get_cmdline_user_args()
 	for g in groups:
 		if pick.is_empty() or pick.has(g):
@@ -1168,3 +1168,38 @@ func t_rivauto() -> void:
 			if i % 600 == 0: best = mini(best, f.my_place())
 		var n: Dictionary = f.s.riv.n; ok(longest < 12.0, "nothing waits longer than %d seconds" % longest); ok(count_.size() >= 4 and n.tenders >= 5 and n.tenders > n.missed * 3, "it handled %s, and filled %d orders" % [count_, n.tenders]); ok(best <= 2, "after 85 minutes the best place was %d, with %d people" % [best, f.employees()])
 	var f = modern("duroc", 3); f.run_all(true); ok(f.s.auto.rivals, "running everything includes the rivals"); finished += 1
+
+# ---------------------------------------------------------------- who caught what from whom
+func t_spread() -> void:
+	var f = herd_farm("large_white", 12); var r: Dictionary = f.s.rooms[-1]; f.s.care.plague_t = 1.0e9; f.s.auto.me = false; f._index(); var l: Array = f.adults_in(r.id)
+	for p in f.s.pigs: p.safe = 0.0; p.vac = {}; p.age = 100.0
+	var heard := []; f.event.connect(func(k, d): if k in ["case", "story"]: heard.append([k, d]))
+	f._catch(l[0], "pneumonia"); ok(heard.size() == 1 and heard[0][1].first and heard[0][1].risk == 11, "the first case is a warning, and says how many could catch it"); ok(l[0].src.way in ["carrier", "crowd"], "it remembers how it began")
+	var got := {}; var from := 0
+	for i in 600: var p: Dictionary = l[1 + i % 11]; p.ill = ""; p.src = {}; f._fall_ill(p, 0.0); if p.ill: got[p.ill] = got.get(p.ill, 0) + 1; from += int(p.src.get("id", 0) == l[0].id); p.ill = ""
+	ok(from > 250 and got.pneumonia > from, "most new cases come from the sick pig beside them, with the same illness (%d of %s)" % [from, got])
+	for p in l.slice(1): p.ill = ""
+	l[0].ill = "edema"; from = 0
+	for i in 400: var p: Dictionary = l[1 + i % 11]; p.ill = ""; f._fall_ill(p, 0.0); from += int(p.src.get("way", "") == "pig" and p.src.id == l[0].id and p.ill != ""); p.ill = ""; p.src = {}
+	ok(from == 0, "oedema disease does not pass from pig to pig"); l[0].ill = "pneumonia"; l[1].vac = {"pneumonia": [0.0, 1.0e9]}; from = 0
+	for i in 400: l[1].ill = ""; l[1].src = {}; f._fall_ill(l[1], 0.0); from += int(l[1].ill == "pneumonia")
+	ok(from == 0 and not f.can_catch(l[1], "pneumonia"), "a vaccinated pig does not catch it"); l[1].ill = ""
+	# One outbreak from the first pig to the last, and the story afterwards
+	f.s.sick = {"open": [], "past": [], "n": 0}; heard.clear(); for p in l: p.ill = ""; p.src = {}
+	f._catch(l[0], "pneumonia"); f._catch(l[2], "pneumonia", f._from_pig(l[0])); f._catch(l[3], "pneumonia", f._from_pig(l[2])); ok(f.s.sick.open.size() == 1 and f.s.sick.open[0].n == 3 and f.outbreak(l[3]).id == f.outbreak(l[0]).id, "three cases are one outbreak"); ok(heard.size() == 3 and not heard[2][1].first and heard[2][1].src.name == l[2].name, "every case names the pig it came from")
+	f._catch(l[4], "wound"); ok(f.s.sick.open.size() == 2, "a wound is not part of it"); ok(f.room_risk(r).level == 2 and f.room_risk(r).ills == {"pneumonia": 3}, "the pen counts as catching")
+	f.s.t += 60.0; f._tick_care(1.1); f._lose(l[3]); f.s.pigs.erase(l[3]); f._index(); for p in l: p.ill = ""; p.safe = 1.0e9
+	for i in 12: f.s.t += 3.0; f._tick_care(1.1)
+	ok(f.s.sick.open.is_empty() and f.s.sick.past.size() == 1, "it ends when nobody is ill"); var q: Dictionary = f.s.sick.past[0]; ok(q.n == 3 and q.lost == 1 and q.first == l[0].name and q.beside == 2, "the story counts the ill, the dead and the first pig"); var tips: Array = q.curbs.map(func(c): return c[0]); ok("vaccine" in tips and "soon" in tips and not "shower" in tips, "and says what would have stopped it (%s)" % str(tips)); ok(heard[-1][0] == "story", "you hear about it"); ok(f.room_risk(r).level < 2, "the pen is clear again")
+	# On clothes, from barn to barn
+	f = two_barns(); var a: Dictionary = f.barns()[0]; var b: Dictionary = f.barns()[1]; f.s.hyg.rule = "none"; for p in f.s.pigs: p.safe = -1.0
+	var one: Dictionary = f.pigs_in(a.id)[0]; f._catch(one, "dysentery"); ok(one.hid and not f.s.sick.open[0].seen and f.room_risk(a).level < 2, "in a barn nobody knows yet"); var w: Dictionary = f.s.staff[0]; f._slate(w); w.bug = "dysentery"; w.from = a.id; w.x = 12.5; w.y = 12.5; ok(f.carries(w) == "", "so nobody knows what people carry either"); f._found(one, ""); ok(f.carries(w) == "dysentery" and f.room_risk(b).level == 1 and f.room_risk(b).why[0][0] == "walk", "once it is found you see who carries it, and which barn is at risk")
+	for i in 40: if not f._by[b.id].any(func(p): return p.ill == "dysentery"): w.bug = "dysentery"; w.from = a.id; f._walk_in(w, b)
+	var hit: Array = f._by[b.id].filter(func(p): return p.ill == "dysentery"); ok(not hit.is_empty() and hit[0].src.way == "boots" and hit[0].src.who == w.name, "a case remembers who carried it in"); var o: Dictionary = f.s.sick.open[0]; ok(f.s.sick.open.size() == 1 and o.rooms.size() == 2 and f.story(o).hops[0].b == b.id and f.story(o).curbs[0][0] == "shower", "both barns are one outbreak, and showers come first in the advice")
+	# African swine fever remembers its way in
+	f = herd_farm("large_white", 12); f.s.auto.guard = false; f.start_plague(); f.s.care.plague.stage = "area"; f.s.care.plague.t = 200.0; f._index(); for i in 200: if not f.s.pigs.any(func(p): return p.bug > 0.0): f._contact("feed")
+	var c: Dictionary = f.s.pigs.filter(func(p): return p.bug > 0.0)[0]; ok(c.src.way == "feed", "swine fever knows it came with the feed lorry"); f._show_asf(c); var n: Dictionary = f.s.pigs.filter(func(p): return p.id != c.id)[0]; f._infect(n); ok(n.src.way == "pig" and n.src.id == c.id, "and the next pig knows who gave it"); f._show_asf(n); ok(f.s.sick.open.size() == 1 and f.story(f.s.sick.open[0]).curbs[0][0] == "wheel", "a lorry wash would have stopped it")
+	# Older farms
+	var g = Farm.new(); f.s.erase("sick"); for p in f.s.pigs: p.erase("src")
+	ok(g.unpack(f.pack()) and g.s.sick.open.is_empty(), "an older farm opens"); g.tick(3.0); ok(g.s.sick.open.size() == 1 and g.s.sick.open[0].cases[0].src.way == "old" and g.s.sick.open[0].seen, "and pigs that were ill already are part of an outbreak"); var h = Farm.new(); ok(h.unpack(g.pack()) and h.s.sick.open.size() == 1, "outbreaks are saved")
+	finished += 1

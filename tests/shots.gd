@@ -287,3 +287,21 @@ func hyg() -> void:
 	look(32, 14, 44.0); await rest(0.6); await snap("hy8_wide")
 	main.ui.open_control(); await rest(0.5); await snap("hy4_control"); var sc: ScrollContainer = main.ui.find_children("*", "ScrollContainer", true, false)[-1]; sc.scroll_vertical = 160; await rest(0.4); await snap("hy5_control"); f.s.hyg.rule = "none"; f.s.hyg.spread = 7; main.ui.refresh(); await rest(0.4); await snap("hy6_none"); f.s.hyg.rule = "every"
 	main.ui.open_care(); await rest(0.4); sc = main.ui.find_children("*", "ScrollContainer", true, false)[-1]; sc.scroll_vertical = 700; await rest(0.4); await snap("hy7_care"); get_tree().quit()
+## Illness: a pen where one pig infects the next, the health view, the menus and the story; then boots between two modern barns.
+func illness() -> void:
+	busy(); var f = main.farm; var g: Array = f.rooms_of("grow"); f.quiet = false; when(60.0, "clear"); f.s.auto.meds = false; f.s.meds = 0; for k in f.s.staff: k.rest = false
+	for p in f.s.pigs: p.safe = 0.0; p.ill = ""; p.hp = 100.0; p.vac = {}
+	var l: Array = f.adults_in(g[0].id); look(10, 13, 22.0); await rest(0.5); f._catch(l[0], "pneumonia"); await rest(1.5); await snap("s1_first"); f._catch(l[1], "pneumonia", f._from_pig(l[0])); f._catch(l[2], "pneumonia", f._from_pig(l[0])); l[4].vac = {"pneumonia": [0.0, 1.0e9]}; await rest(1.6); await snap("s2_spread")
+	main.ui.health_view(true); await rest(1.2); await snap("s3_view"); main.ui.open_pig(l[1].id); await rest(0.6); await snap("s4_pig"); main.ui.open_room(g[0].id); await rest(0.6); await snap("s5_pen")
+	var o: Dictionary = f.s.sick.open[0]; main.ui.story_dialog(f.story(o)); await rest(0.6); await snap("s6_story"); main.ui._clear(); main.ui.health_view(false); main.ui.close()
+	main.start("large_white", false, "modern"); f = main.farm; f.s.money = 1.0e6; f.s.hyg.rule = "none"
+	for k in ["finish", "finish"]: f.auto_build(k, Vector2i(8, 6))
+	var b: Array = f.rooms_of("finish"); f.quiet = true
+	for r in b: f.buy_group("large_white", r.id, true); f.tick(25.0)
+	f.quiet = false; var h: Array = f.adults_in(b[0].id); for p in f.s.pigs: p.safe = 0.0; p.vac = {}
+	look(15, 10, 40.0); f._catch(h[0], "pneumonia"); f._found(h[0], ""); for i in 5: f._catch(h[i + 1], "pneumonia", f._from_pig(h[i])); f._found(h[i + 1], "")
+	var w = f.s.staff[0]; w.bug = "pneumonia"; w.from = b[0].id; await rest(1.0); await snap("s7_modern"); w.x = b[0].x - 1.0; w.y = b[0].y + b[0].h + 1.0
+	for i in 24: w.bug = "pneumonia"; w.from = b[0].id; w.x += 0.4; w.y += sin(i * 0.5) * 0.1; w.path = []; w.job = null; await rest(0.08)
+	await snap("s8_boots"); f._catch(f.adults_in(b[1].id)[0], "pneumonia", {"way": "boots", "who": w.name, "you": true, "room": b[0].id}); f._found(f.adults_in(b[1].id)[0], ""); main.ui.health_view(true); await rest(1.2); await snap("s9_modernview")
+	for p in f.s.pigs: p.ill = ""
+	f.tick(26.0); await rest(0.4); await snap("s10_over"); if f.s.sick.past: main.ui.story_dialog(f.s.sick.past[0]); await rest(0.5); await snap("s11_story"); get_tree().quit()

@@ -970,8 +970,9 @@ func _fall_ill(p, filth: float) -> void:
 	var ill: String = pool[rng.randi() % pool.size()]
 	if protected(p, ill) or _blocked(p, r, ill): return
 	if ill == "prrs" and gift(p, "prrs") > 0.0 and rng.randf() < gift(p, "prrs"): return
-	p.ill = ill; p.ill_t = 0.0
-	_show_ill(p)
+	_catch(p, ill)
+## Every illness starts here. spread.gd also writes down where it came from.
+func _catch(p, ill: String, _src := {}) -> void: p.ill = ill; p.ill_t = 0.0; _show_ill(p)
 func _lose(p, piglet := false) -> void:
 	p.gone = true; s.stats.lost += 1; _rep(-0.5 if piglet or p.mum else -1.0 if p.ill == "asf" else -3.0)
 	if p.kind == "sow":

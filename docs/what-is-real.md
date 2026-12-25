@@ -6,6 +6,7 @@ The game tries to stay close to real pig farming. This page says where it does, 
 
 - **24 breeds.** Every breed exists, and its strength in the game follows what the breed is known for.
 - **Diseases.** Blue ear disease (PRRS), enzootic pneumonia, erysipelas, oedema disease, swine dysentery and African swine fever, each with its own signs. African swine fever has no cure.
+- **What is catching.** Blue ear disease, pneumonia, erysipelas, dysentery and African swine fever pass from pig to pig. Oedema disease and infected wounds do not: the first comes from germs already in the pen when piglets change to rich feed.
 - **Medicine.** Meloxicam, florfenicol, penicillin, enrofloxacin, lincomycin and oxytetracycline, with a waiting time before a treated pig may be sold. Fertility and birth drugs such as eCG with hCG, altrenogest, prostaglandin, oxytocin and pFSH.
 - **Operations.** Hernia and prolapse repair, caesarean, castration with pain relief, embryo collection. Shown under drapes, without blood.
 - **Moving in groups.** Breeding, birth, nursery and finishing barns. A barn is emptied, washed and refilled as one.
@@ -17,7 +18,7 @@ The game tries to stay close to real pig farming. This page says where it does, 
 
 - A pig takes about 15 minutes from birth to market.
 - All prices, wages, building costs and the size of every breed's strength are game numbers.
-- How fast illness spreads, how often births get stuck and how often operations succeed are mostly estimates.
+- How fast illness spreads, how many neighbours catch it, how often births get stuck and how often operations succeed are mostly estimates.
 - Vaccines always work here. Real ones protect only partly.
 - A washed barn stands empty for three days. Real advice goes up to two weeks.
 - A floor of a tall building holds 1,000 pigs. Real floors can hold several thousand.
