@@ -10,4 +10,6 @@
 
 **English:** Unpack and open it. Your computer warns you the first time, because the game carries no paid developer signature. On Windows choose *More info*, then *Run anyway*. On a Mac try to open it once, then choose *Open Anyway* in *System Settings › Privacy & Security*.
 
+**New in 0.2.0:** every sound is now a real recording of a pig, a bird or a tool, and the sound is back on. 音效全部换成真实录音，默认打开。
+
 This is an early version. Tell us what is boring, confusing or broken in the [issues](https://github.com/yilinzhang130/pig-farm-simulator/issues).

@@ -165,12 +165,14 @@ func _hands(tag: String) -> void:
 		for i in 4: await snap("k_%s_%s%d" % [tag, kind, i]); await rest(0.42)
 ## Records what the player hears, to measure how loud it is.
 func sounds() -> void:
-	_farm_at(24); var f = main.farm; when(60.0, "clear"); f.s.sacks = 200.0; var rec := AudioEffectRecord.new(); AudioServer.add_bus_effect(0, rec); var b: Dictionary = f.rooms_of("finish")[0]
-	for part in [["near", 9.0], ["far", 40.0]]:
-		look(b.x + 4, b.y + 3, part[1]); rec.set_recording_active(true); await rest(11.0); rec.set_recording_active(false); rec.get_recording().save_to_wav("%s/snd_%s.wav" % [out, part[0]])
-	rec.set_recording_active(true)
-	for k in ["click", "chime", "coin", "radio", "no", "build", "lift", "chime"]: main.sound.play(k); await rest(0.9)
-	rec.set_recording_active(false); rec.get_recording().save_to_wav("%s/snd_ui.wav" % out); get_tree().quit()
+	_farm_at(24); var f = main.farm; f.s.sacks = 200.0; var b: Dictionary = f.rooms_of("finish")[0] if f.rooms_of("finish") else f.s.rooms[0]; var part := "morning"
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--part="): part = a.trim_prefix("--part=")
+	when(60.0, "storm" if part == "rain" else "clear"); f.s.weather.left = 1.0e6; look(b.x + 4, b.y + 3, {"close": 14.0, "far": 55.0}.get(part, 30.0)); main.sound.on = part != "off"
+	if part == "buttons": f.s.pigs.clear()
+	await rest(4.0); var rec := AudioEffectRecord.new(); AudioServer.add_bus_effect(0, rec); rec.set_recording_active(true)
+	if part == "buttons": for k in ["click", "click", "coin", "chime", "build", "lift", "no", "radio"]: main.sound.play(k); await rest(2.0)
+	else: await rest(30.0)
+	rec.set_recording_active(false); rec.get_recording().save_to_wav("%s/snd_%s.wav" % [out, part]); print("heard: ", main.sound._last.keys()); get_tree().quit()
 ## A farm with a surgery room, one mother with a litter, and pigs of selling weight.
 func ward() -> void:
 	busy(); var f = main.farm; when(120.0, "clear"); f.s.vet.dealer_t = 1.0e9; f.s.care.visit_t = 1.0e9; f.s.care.plague_t = 1.0e9; f.s.step = 12; f.s.order = {}

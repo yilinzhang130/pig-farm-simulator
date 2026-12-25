@@ -3,7 +3,7 @@
 **[中文说明](README.zh-CN.md)** · **[Download](#download)** · **[Trailer](https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4)**
 
 <p align="center"><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4"><img src="press/trailer-poster.jpg" alt="Ten pigs in front of a farm, with a play button" width="720"></a></p>
-<p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4">▶ Get the trailer: 47 seconds, 9 MB, silent</a></b></p>
+<p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4">▶ Get the trailer: 47 seconds, 10 MB</a></b></p>
 
 Start with one pig barn. End with six-storey pig buildings, your own meat factory and thousands of employees. A free, open-source management game seen from above, in English and Chinese.
 
@@ -63,7 +63,7 @@ Not sure what to build? Open **Plan**. Too much to do? Open **Autopilot**.
 
 ## Good to know
 
-- Sound is off when you start. The first sounds were poor, and real recordings are on their way.
+- [Every sound is a real recording](SOUNDS.md) of a pig, a bird or a tool. Piglets and coughs are silent until somebody shares a good one.
 - This is an early version. Automatic players have tested it far more than real people have.
 - The Chinese text has not been checked by a native reader yet. Corrections are welcome.
 - [What is real, and what is game](docs/what-is-real.md) lists the facts, the shortcuts and the sources. The game is not veterinary advice.
@@ -72,7 +72,7 @@ Found a problem or have an idea? [Open an issue](https://github.com/yilinzhang13
 
 ## Run it from the source
 
-Get [Godot 4.8](https://godotengine.org/download), import this folder and press play. All pig bodies, buildings, textures and sounds are made by code in this project, so there is nothing else to fetch.
+Get [Godot 4.8](https://godotengine.org/download), import this folder and press play. All pig bodies, buildings and textures are made by code in this project, and the [real recordings](SOUNDS.md) are included, so there is nothing else to fetch.
 
 | Folder | What it holds |
 |---|---|
@@ -86,4 +86,4 @@ Run every rule test with `tests/all.sh <path to Godot>`.
 
 ## Licence
 
-[MIT](LICENSE). You may use, change and share it, and even sell your own version, as long as you keep the licence note. The game runs on [Godot Engine](https://godotengine.org/license), also MIT.
+[MIT](LICENSE). You may use, change and share it, and even sell your own version, as long as you keep the licence note. The sound recordings are in the public domain. The game runs on [Godot Engine](https://godotengine.org/license), also MIT.

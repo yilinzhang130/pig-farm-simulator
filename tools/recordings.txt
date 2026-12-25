@@ -1,0 +1,50 @@
+# How each game sound is cut from its recording. Credits and links: SOUNDS.md. Used by tools/sounds.sh.
+# name       kind  recording start  secs  low-cut high-cut level peak fade-in fade-out
+grunt0       cut   fs233169  0      1.0   90   9000   -18  -4
+grunt1       cut   fs233170  0      1.1   90   9000   -18  -4
+grunt2       cut   fs233171  0.2    1.2   90   9000   -18  -4
+grunt3       cut   fs233173  0.7    1.7   80   9000   -18  -4
+grunt4       cut   fs620078  0      0.65  90   8500   -20  -5
+grunt5       cut   fs620078  6.32   0.42  90   8500   -20  -5
+snort0       cut   fs233164  0      0.6   100  9000   -20  -5
+snort1       cut   fs233165  0      1.0   100  9000   -20  -5
+nurse0       cut   fs767229  1.12   1.0   90   9000   -22  -7
+nurse1       cut   fs767229  2.37   1.2   90   9000   -22  -7
+nurse2       cut   fs767229  5.62   0.65  90   9000   -22  -7
+nurse3       cut   fs767229  6.74   0.80  90   9000   -22  -7
+nurse4       cut   fs767229  7.74   0.98  90   9000   -22  -7
+squeal0      cut   fs233176  0      1.8   100  8000   -20  -5
+squeal1      cut   fs233177  0.1    1.1   100  8000   -20  -5
+munch0       cut   fs233168  0      1.0   100  8000   -22  -6
+munch1       cut   fs233168  1.52   0.85  100  8000   -22  -6
+munch2       cut   fs233168  3.52   0.88  100  8000   -22  -6
+munch3       cut   fs365136  7.82   0.66  100  8000   -22  -6
+munch4       cut   fs365136  10.18  0.52  100  8000   -22  -6
+doze0        cut   fs624343  0.08   0.95  80   6000   -26  -10  0.05 0.3
+doze1        cut   fs624343  2.32   0.80  80   6000   -26  -10  0.05 0.3
+doze2        cut   fs233186  0.05   0.62  90   8000   -26  -10  0.05 0.25
+doze3        cut   fs233186  1.10   0.60  90   8000   -26  -10  0.05 0.25
+hammer0      cut   bsb0005   1.27   0.40  100  7000   -24  -7
+hammer1      cut   bsb0005   1.82   0.40  100  7000   -24  -7
+hammer2      cut   bsb0005   2.28   0.42  100  7000   -24  -7
+build        cut   bsb0005   1.27   1.45  100  7000   -24  -7
+build_site0  cut   bsb0005   1.82   1.45  100  7000   -24  -7
+build_site1  cut   bsb0016   0.98   1.60  120  7000   -26  -12  0.05 0.3
+scoop0       cut   bsb1305   2.98   0.88  120  7000   -22  -8
+scoop1       cut   bsb1305   6.67   0.40  120  7000   -22  -8
+scoop2       cut   bsb1305   16.26  0.40  120  7000   -22  -8
+scoop3       cut   bsb1305   28.63  0.40  120  7000   -22  -8
+pour0        cut   bsb0543   0.08   1.72  120  7000   -24  -10  0.006 0.3
+pour1        cut   bsb0543   2.05   1.0   120  7000   -24  -10  0.006 0.3
+chop0        cut   bsb2068   1.95   0.60  100  7000   -24  -7
+chop1        cut   bsb2068   2.97   0.60  100  7000   -24  -7
+chop2        cut   bsb2068   4.07   0.60  100  7000   -24  -7
+click        cut   bsb0036   0      0.35  200  5500   -26  -12
+coin         cut   bsb0339   0      0.9   200  8000   -24  -10
+chime        cut   bsb2086   0      2.6   200  7000   -26  -12  0.006 0.6
+lorry        cut   bsb1449   85     7.0   60   3500   -26  -12  0.9  2.2
+thunder      cut   bsb3115   0      14    30   3000   -22  -6   0.05 3.0
+birds0       loop  bsb0097   -1     60    350  10000  -24  -8
+birds1       loop  bsb0935   -1     45    400  10000  -26  -8
+barn         loop  fs166644  -1     40    100  7000   -24  -8
+rain         loop  bsb1289   -1     40    200  9000   -24  -10

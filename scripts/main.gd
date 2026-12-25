@@ -482,7 +482,7 @@ func _release(m: Vector2) -> void:
 	if p.who: ui.open_person(p.who); sound.play("click"); return
 	if _near(farm.guests(), m, 0.75, 30.0 * 30.0 / _far): ui.open_care(); sound.play("click"); return
 	var pig = _near(farm.s.pigs, m, 0.35, 26.0 * 30.0 / _far)
-	if pig: sound.pig(farm, pig, 4.0); ui.open_pig(pig.id); return
+	if pig: sound.pig(farm, pig, 2.0); ui.open_pig(pig.id); return
 	var g3 := ground(m); if farm.on_plot(Vector2(g3.x, g3.z)): sound.play("click"); ui.open_hall(farm.hall_at(Vector2(g3.x, g3.z))); return
 	var r = farm.room_at(tile(m))
 	if r: sound.play("click"); ui.open_room(r.id)
@@ -565,8 +565,8 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"truck": sound.at("lorry", D.TRUCK_STOP.x, D.TRUCK_STOP.y, -3.0)
 		"born": sound.at("baby", d.x, d.y, -3.0); ui.pop("+1", Vector3(d.x, 0.7, d.y), Color("e6c3bb"))
 		"ill": ui.note(T("%s has %s") % [d.name, d.ill], true)
-		"cured": sound.at("squeal", d.x, d.y, -10.0, 1.1); ui.pop(T("Cured"), Vector3(d.x, 0.9, d.y), Color("b5d6b4"))
-		"jabbed": sound.at("squeal", d.x, d.y, -11.0, 1.15); ui.pop(T("Protected"), Vector3(d.x, 0.9, d.y), Color("b3d0df"))
+		"cured": sound.at("snort", d.x, d.y, -4.0); ui.pop(T("Cured"), Vector3(d.x, 0.9, d.y), Color("b5d6b4"))
+		"jabbed": sound.at("snort", d.x, d.y, -4.0); ui.pop(T("Protected"), Vector3(d.x, 0.9, d.y), Color("b3d0df"))
 		"mated": sound.at("nurse", d.x, d.y, -3.0); ui.pop(T("Expecting"), Vector3(d.x, 0.9, d.y), Color("e6c3bb"))
 		"helped": sound.at("nurse", d.x, d.y, -2.0); ui.pop(T("Well done"), Vector3(d.x, 0.9, d.y), Color("b5d6b4"))
 		"farrow": sound.play("radio"); ui.note(T("%s is giving birth") % d.name)
@@ -635,9 +635,9 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"deal_signed": sound.play("chime"); ui.note(T("Signed with %s. The pigs leave when they are ready") % d.name)
 		"deal_done": sound.play("coin"); sound.play("chime"); ui.step_done(T("the contract with %s. Your good name grows") % d.name, 0)
 		"deal_missed": ui.note(T("The contract with %s has ended. You sent %d of %d pigs%s") % [d.name, d.got, d.want, T(" and paid a fine of $%d") % d.fine if d.fine else ""], true)
-		"shot": sound.at("squeal", d.x, d.y, -11.0, 1.15); ui.pop(d.what, Vector3(d.x, 0.9, d.y), Color("b3d0df"))
+		"shot": sound.at("snort", d.x, d.y, -4.0); ui.pop(d.what, Vector3(d.x, 0.9, d.y), Color("b3d0df"))
 		"piglet": sound.at("baby", d.x, d.y, -8.0)
-		"no_cure": sound.at("squeal", d.x, d.y, -8.0); ui.note(T("The cheap drug did not work on %s") % d.name, true)
+		"no_cure": sound.at("snort", d.x, d.y, -4.0); ui.note(T("The cheap drug did not work on %s") % d.name, true)
 		"drug": ui.note(d.text, d.get("bad", false))
 		"stuck": sound.play("no"); ui.offer(T("%s's birth is stuck") % d.name, T("See"), func(): ui.open_pig(d.id))
 		"still_stuck": if not farm.s.auto.vet: sound.play("no", -4.0); ui.offer(T("%s: %s") % [d.name, T("she is too tired to push") if d.why == "tired" else T("a piglet lies across the way")], T("Choose"), func(): ui.open_pig(d.id))

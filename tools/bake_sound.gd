@@ -1,10 +1,11 @@
 extends SceneTree
-## Turns the files made by sounds.c into game files. Run: Godot --headless --path . -s tools/bake_sound.gd -- <folder>
+## Turns the cleaned recordings into game files. Called by tools/sounds.sh.
 func _init() -> void:
-	var from := OS.get_cmdline_user_args()[0]; DirAccess.make_dir_recursive_absolute("res://assets/sound"); var n := 0
+	var from := OS.get_cmdline_user_args()[0]; var to := "res://assets/sound"; DirAccess.make_dir_recursive_absolute(to); var n := 0; var size := 0; var made := []
 	for f in DirAccess.get_files_at(from):
 		if not f.ends_with(".wav"): continue
-		var o := FileAccess.open(from + "/" + f, FileAccess.READ); o.seek(44); var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 44100; w.data = o.get_buffer(o.get_length() - 44); var k := f.get_basename()
-		if k in ["rain", "wind", "fans", "spray"]: w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = w.data.size() / 2
-		ResourceSaver.save(w, "res://assets/sound/%s.res" % k, ResourceSaver.FLAG_COMPRESS); n += 1
-	print(n, " sounds saved"); quit()
+		var k := f.get_basename(); var long := k in ["birds0", "birds1", "barn", "rain", "thunder", "lorry"]; var w := AudioStreamWAV.load_from_file(from + "/" + f, {"compress/mode": 2 if long else 0})
+		if k in ["birds0", "birds1", "barn", "rain"]: w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate)
+		ResourceSaver.save(w, "%s/%s.res" % [to, k], ResourceSaver.FLAG_COMPRESS); n += 1; made.append(k + ".res"); size += w.data.size()
+	for f in DirAccess.get_files_at(to): if f.ends_with(".res") and f not in made: print("not from a recording: ", f)
+	print("%d sounds saved, %.1f MB" % [n, size / 1.0e6]); quit()
