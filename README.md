@@ -1,8 +1,9 @@
 # Pig Farm Simulator · 养猪场模拟器
 
-**[中文说明](README.zh-CN.md)** · **[Download](#download)** · **[Trailer, 47 seconds](https://github.com/yilinzhang130/pig-farm-simulator/releases/latest/download/trailer-wide.mp4)**
+**[中文说明](README.zh-CN.md)** · **[Download](#download)** · **[Watch the trailer](https://github.com/yilinzhang130/pig-farm-simulator/blob/main/press/trailer.mp4)**
 
-![Pig Farm Simulator](press/covers/cover-wide-16x9.jpg)
+<p align="center"><a href="https://github.com/yilinzhang130/pig-farm-simulator/blob/main/press/trailer.mp4"><img src="press/trailer-preview.gif" alt="Scenes from the trailer" width="720"></a></p>
+<p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/blob/main/press/trailer.mp4">▶ Watch the trailer, 47 seconds with sound</a></b></p>
 
 Start with one pig barn. End with six-storey pig buildings, your own meat factory and thousands of employees. A free, open-source management game seen from above, in English and Chinese.
 
