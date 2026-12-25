@@ -18,14 +18,14 @@ func call_now() -> Dictionary: return s.ring.now
 func _fever_near() -> bool: return s.care.shut or not s.care.plague.is_empty()
 func _own_pigs(from := 0.0) -> Array: return s.pigs.filter(func(p): return p.kind == "pig" and not guest(p) and not p.mum and not p.sale and not p.away and not p.out and p.ill == "" and weight(p) >= from)
 func _idle_helper():
-	var best = null; for w in s.staff: if not w.you and not w.has("vet") and w.get("lent", 0.0) <= s.t and w.get("apart", 0.0) <= s.t and (best == null or w.busy < best.busy): best = w
+	var best = null; for w in s.staff: if not w.you and not w.has("vet") and not off_sick(w) and w.get("lent", 0.0) <= s.t and w.get("apart", 0.0) <= s.t and (best == null or w.busy < best.busy): best = w
 	return best
 ## Who has a reason to ring. Gives the facts of the call, or nothing.
 func _ring(k: String) -> Dictionary:
 	var big: bool = s.mode == "modern"; var pigs := herd()
 	match k:
 		"brewer":
-			var n := mini(int(store_max() - s.sacks), clampi(int(pigs * 0.5), 15, 120)); if n >= 12: return {"n": n, "cost": maxi(20, int(n * sack_price() * 0.35)), "few": maxi(5, n / 6)}
+			var n := mini(room_in_store(), clampi(int(pigs * 0.5), 15, 120)); if n >= 12: return {"n": n, "cost": maxi(20, int(n * sack_price() * 0.35)), "few": maxi(5, n / 6)}
 		"wedding": if _own_pigs(60.0).size() >= 3 and not s.deals.any(func(d): return d.buyer == "wedding"): var o := _offer("wedding", 100, _dear()); o.want = 3; o.days = 60.0; return {"deal": o}
 		"school": if pigs >= 6 and not _fever_near(): return {"cash": 70 if big else 35}
 		"melon": if pigs >= 10 and not has_permit("green"): return {"cash": clampi(int(pigs * 0.9), 25, 380)}
@@ -138,6 +138,9 @@ func answer_call(key: String) -> String:
 	return ""
 func _moods(n: float) -> void: for p in s.pigs: p.mood = clampf(p.mood + n, 0.0, 1.0)
 func growth_rate(p, r) -> float: return super(p, r) * (s.ring.slow.k if s.get("ring", {}).get("slow", {}) else 1.0)
+func catch_up(seconds: float) -> Dictionary:
+	var was: float = s.t; var on := covered(); var out := super(seconds); if on: s.ring.cover += s.t - was
+	return out
 func covered() -> bool: return s.ring.cover > s.t
 func _lose(p, piglet := false) -> void:
 	if covered() and not guest(p) and not p.has("gone") and not p.mum and not piglet:
@@ -187,7 +190,7 @@ func moves() -> Array:
 		var r: Dictionary = rooms[0]; var n := space_for(r, b); var bill: float = stock_cost(b, D.PRICE_YOUNG) * n; var few := maxi(4, mini(8, n)) if r.kind == "grow" else n; bill = stock_cost(b, D.PRICE_YOUNG) * few
 		add.call("group", 3.0 if s.money > bill + burn() * 3.0 else 6.0, T("Fill your empty barn with %d young pigs") % few if r.kind == "finish" else T("Buy %d young pigs for an empty pen") % few, T("Ready to sell in about 9 minutes."), bill, ["group", r.id, few], "", _closed(few))
 		if s.raise.offers:
-			var o = s.raise.offers[-1] if s.money < bill else s.raise.offers[0]; add.call("raise", 3.4 if s.money > bill + burn() * 3.0 else 1.4, T("Raise %d pigs for %s") % [raise_n(o, r), rival_name(o.k)], T("They bring pigs and feed. Ready in about %d minutes, and it costs you nothing.") % ceili(raise_secs(o, r) / 60.0), 0, ["raise", o.id, r.id], "raise", _closed(1), T("%s now, %s in all") % [_money(raise_first(o, r)), _money(raise_fee(o, r))])
+			var o = s.raise.offers[-1] if s.money < bill else s.raise.offers[0]; add.call("raise", 3.4 if s.money > bill + burn() * 3.0 else 1.4, T("Raise %d pigs for %s") % [raise_n(o, r), rival_name(o.k)], T("They bring pigs and feed. Ready in about %d minutes, and it costs you nothing.") % ceili(raise_secs(o, r) / 60.0), 0, ["raise", o.id, r.id], "raise", _closed(raise_n(o, r)), T("%s now, %s in all") % [_money(raise_first(o, r)), _money(raise_fee(o, r))])
 	# The farm plan
 	var list := plan_steps(); var full := false
 	for i in list.size():

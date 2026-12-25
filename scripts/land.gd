@@ -103,7 +103,7 @@ func sow(k: String, c: String) -> String:
 func crop_part(k: String) -> float: var q: Dictionary = s.land.get(k, {}); return q.t / (D.CROPS[q.crop].mins * 60.0) if q.get("crop", "") else 0.0
 func crop_left(k: String) -> float: var q: Dictionary = s.land.get(k, {}); return D.CROPS[q.crop].mins * 60.0 - q.t if q.get("crop", "") else 0.0
 func _harvest(k: String) -> void:
-	var q: Dictionary = s.land[k]; var c: String = q.crop; var h := harvest_of(k, c); var into := int(minf(h.sacks, maxf(0.0, store_max() - s.sacks))); var over: int = h.sacks - into
+	var q: Dictionary = s.land[k]; var c: String = q.crop; var h := harvest_of(k, c); var into := mini(int(h.sacks), room_in_store()); var over: int = h.sacks - into
 	if into > 0: store_crop(c, into)
 	var cash: float = h.cash + over * _crop_price(c) * 0.7; if cash > 0.0: _earn(cash, "fields")
 	if c == "greens": s.care.village = minf(100.0, s.care.village + 3.0)
@@ -120,8 +120,10 @@ func _tick_business(dt: float) -> void:
 	super(dt)
 func burn() -> float: return super() + rents()
 ## Fields carry on while the player is away, as long as somebody sowed them. One harvest waits for you.
-func _while_away() -> void:
-	super(); for k in s.land: if s.land[k].crop and rooms_on(k).is_empty(): s.land[k].t = D.CROPS[s.land[k].crop].mins * 60.0
+func catch_up(seconds: float) -> Dictionary:
+	var was: float = s.t; var out := super(seconds)
+	for k in s.land: var q: Dictionary = s.land[k]; if q.crop and rooms_on(k).is_empty(): q.t = minf(D.CROPS[q.crop].mins * 60.0, q.t + s.t - was)
+	return out
 
 # ---------------------------------------------------------------- better barns
 static func more(r) -> float: return D.MORE[r.level - 1] if r.kind in ["breed", "nursery", "finish"] else 1.0

@@ -47,7 +47,7 @@ func take_in(id: int, rid: int) -> String:
 	var o = raise_offer(id); var r = room(rid); var n := raise_n(o, r); var b: String = D.RAISE_BREED[o.k]; var q = D.RAISE[o.kind]; var ids := []
 	var j := {"id": _id(), "k": o.k, "kind": o.kind, "fee": o.fee, "n": n, "room": rid, "got": 0, "called": false, "fever": false, "from": s.t}
 	for i in n:
-		var p := _make_pig("pig", b, rid, rng.randf_range(q.age[0], q.age[1])); p.guest = j.id; p.away = true; p.safe = s.t + 60.0; p.iron = true
+		var p := _make_pig("pig", b, rid, rng.randf_range(q.age[0], q.age[1])); p.guest = j.id; p.flaw = ""; p.away = true; p.safe = s.t + 60.0; p.iron = true
 		for v in D.VACCINES.basic.covers + ["pcv", "fmd"]: p.vac[v] = [s.t, s.t + 1200.0]
 		if not p.female: p.cut = "cut"
 		s.pigs.append(p); ids.append(p.id)
@@ -61,16 +61,18 @@ func ready(p) -> bool: return not guest(p) and super(p)
 func price(p) -> int: return 0 if guest(p) else super(p)
 func _from_you(p, r) -> float: return 0.0 if guest(p) else super(p, r)
 func room_left(r) -> float: return 0.0 if _hosts.has(r.id) else super(r)
-func burn() -> float: return super() - (guest_n() * 0.38 * sack_price() if _barns.is_empty() else 0.0)
 func guest_n() -> int: return s.pigs.filter(guest).size()
 func to_vaccinate(rid: int, tier: String) -> Array: return [] if _hosts.has(rid) else super(rid, tier)
+func hernias() -> Array: return super().filter(func(p): return not guest(p))
+func shot_list(k: String) -> Array: return super(k).filter(func(p): return not guest(p))
+func worm_rooms(from: float) -> Array: return super(from).filter(func(r): return not _hosts.has(r.id))
+func _pests(r) -> float: return 0.0 if _hosts.has(r.id) else super(r)      # their own vet has treated them
 func keep(id: int) -> String: return T("This pig belongs to %s") % rival_name(_job_of(pig(id)).k) if pig(id) and guest(pig(id)) else super(id)
 func move_pig(id: int, rid: int) -> String: return T("These pigs stay together. They belong to %s") % rival_name(_job_of(pig(id)).k) if pig(id) and guest(pig(id)) else super(id, rid)
 func _job_of(p) -> Dictionary:
 	for j in s.raise.jobs: if j.id == p.get("guest", 0): return j
 	return {"k": "banyan", "fee": 0}
 func deal_ok(p, d) -> bool: return not guest(p) and super(p, d)
-func early_pigs() -> Array: return super().filter(func(p): return not guest(p))
 func show_pigs(n := 3) -> Array: return super(n + guest_n()).filter(func(p): return not guest(p)).slice(0, n)
 func sell(ids: Array, deal = null) -> String:
 	var mine: Array = ids.filter(func(i): var p = pig(i); return p != null and not guest(p))
@@ -79,8 +81,11 @@ func deal_forecast(d) -> int:
 	if _hosts.is_empty(): return super(d)
 	var all: Array = s.pigs; s.pigs = all.filter(func(p): return not guest(p)); var n: int = super(d); s.pigs = all; return n
 func _tick_pen(r, dt: float, away: bool) -> void:
-	if _hosts.has(r.id): r.trough = trough_max(r)      # their own feed lorry keeps it full
+	if _hosts.has(r.id) or r.kind == "quarantine" and guests_only(r): r.trough = trough_max(r)      # their own feed lorry keeps it full
 	super(r, dt, away)
+func guests_only(r) -> bool: var here: Array = _by.get(r.id, []); return not here.is_empty() and here.all(guest)
+## After quarantine they go to the barn that was kept for them.
+func _kept_for(p, r) -> bool: return host_job(r.id).get("id", 0) == p.guest if guest(p) else super(p, r)
 func remove_room(id: int) -> String: return T("These pigs have to leave first") if _hosts.has(id) else super(id)
 func _remove(p, part: float) -> void:
 	if guest(p): _job_of(p).fever = true

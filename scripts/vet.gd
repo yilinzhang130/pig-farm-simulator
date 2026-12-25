@@ -202,7 +202,7 @@ func _tick_pen(r, dt: float, away: bool) -> void:
 		if p.case: _tick_case(p, dt)
 		elif p.flaw and p.age > D.HERNIA.shows:
 			p.case = "hernia"
-		elif p.mum == 0 and p.age > D.PROLAPSE.from and p.age < D.PROLAPSE.to and p.ill != "asf":
+		elif p.mum == 0 and not p.has("guest") and p.age > D.PROLAPSE.from and p.age < D.PROLAPSE.to and p.ill != "asf":
 			var k: float = D.PROLAPSE.rate * (4.0 if p.ill in D.COUGH else 1.0) * (2.0 if strain(p, r) < -3.0 else 1.0) * (1.6 if r.crowd > 1.05 else 1.0)
 			if rng.randf() < k * dt: p.case = "prolapse"; p.case_t = 0.0; _tip("prolapse"); _say("prolapse", {"id": p.id, "name": p.name, "room": p.room})
 		if not p.female and p.mum == 0 and p.todo.is_empty() and not p.whole:

@@ -108,6 +108,7 @@ func worth_parts() -> Dictionary:
 	for k in s.land: if s.land[k].how == "own": out.land += land_price(k)
 	for k in s.care.gear: out.gear += D.GUARD[k].cost
 	for k in s.tech: if k != "works" or s.mode != "modern": out.gear += D.TECH[k].cost
+	if s.food.mill: out.gear += Book.MILL.cost
 	if s.plant.own: out.land += D.PLOT_COST; for k in s.plant.halls: for i in s.plant.halls[k]: out.rooms += D.HALLS[k].cost[i]
 	if s.co.own: out.company = maxf(0.0, assets() - s.co.loan)
 	return out

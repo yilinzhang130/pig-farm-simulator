@@ -250,6 +250,7 @@ func _tick_fmd(dt: float) -> void:
 			else: g.stage = "here"; _catch(open[rng.randi() % open.size()], "fmd", {"way": "air"})
 		"here":
 			if not g.told: return
+			if fmd_pigs().is_empty(): _fmd_end(); return      # they got over it while the player was away
 			g.left -= dt; if g.left <= 0.0: _report(Ill.FMD.late); _say("fmd_found", {})
 		"hidden":
 			if fmd_pigs().is_empty(): _fmd_end()

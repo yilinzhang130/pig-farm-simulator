@@ -218,6 +218,10 @@ func _tick_care(dt: float) -> void:
 	super(dt); _tick_damp(dt); _food_t -= dt; if _food_t > 0.0: return
 	_food_t = 1.0; _appetites(); _even_out(); _tick_prices(1.0); _reprice(); _tick_scraps(1.0); _flavour(1.0)
 	var d: Dictionary = s.food.deal; if d and s.t > d.until: _deal_over()
+## The contract waits while the player is away.
+func catch_up(seconds: float) -> Dictionary:
+	var was: float = s.t; var out := super(seconds); if s.food.deal: s.food.deal.until += s.t - was
+	return out
 func _while_away() -> void: super(); if int(s.t) % 20 < 2: _appetites(); _even_out()
 
 # ---------------------------------------------------------------- advice

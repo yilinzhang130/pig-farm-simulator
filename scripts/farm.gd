@@ -314,7 +314,7 @@ func _auto_vet() -> void:
 		if p.stuck and p.stuck.hands > 0 and not p.stuck.again and p.todo.is_empty():
 			if p.stuck.why == "tired" and p.stuck.oxy < 2: give(p.id, "oxy", false)
 			elif s.money < op_cost("csec") + 60.0 or order_op(p.id, "csec") != "": p.stuck.again = true
-		elif p.case == "prolapse" and p.mum == 0:
+		elif p.case == "prolapse" and p.mum == 0 and not p.has("guest"):
 			# Worth an operation when the surgeon is here anyway. One visit for one half-grown pig costs more than the pig.
 			if surgeon_here() and order_op(p.id, "prolapse") == "": continue
 			if p.case_t > 5.0 and sell([p.id]) != "" and p.case_t > 45.0: let_go(p.id)
@@ -360,9 +360,9 @@ func fix_faults() -> String:
 func faults_bill() -> int: return faults().reduce(func(n, f): return n + fault_cost(f), 0)
 
 ## Money worth keeping back: feed and wages until the next pigs are ready to sell.
+func mouths() -> int: return s.pigs.filter(func(p): return not p.mum and not p.has("guest")).size()      # pigs of other companies bring their own feed
 func burn() -> float:   # dollars a minute
-	var mouths: int = s.pigs.filter(func(p): return not p.mum).size()
-	return (mouths * 0.38 if _barns.is_empty() else appetite()) * sack_price() + power_cost() + plant_burn() + s.staff.reduce(func(n, w): return n + w.wage, 0.0) * D.PAY[s.pay].wage
+	return (mouths() * 0.38 if _barns.is_empty() else appetite()) * sack_price() + power_cost() + plant_burn() + s.staff.reduce(func(n, w): return n + w.wage, 0.0) * D.PAY[s.pay].wage
 ## Sacks a minute the whole herd eats.
 func appetite() -> float:
 	var kg := 0.0
@@ -401,14 +401,14 @@ func _bank(dt: float) -> void:
 	if s.red_t < D.RESCUE.wait: return
 	s.red_t = 0.0; var coming := 0.0
 	for t in s.trucks: if t.kind == "feed": coming += t.n
-	var mouths: int = s.pigs.filter(func(p): return not p.mum).size(); var eat: float = mouths * 0.38 if _barns.is_empty() else appetite()
+	var eat: float = mouths() * 0.38 if _barns.is_empty() else appetite()
 	var n := clampi(int(eat * clampf(first_sale() + 2.0, 3.0, 8.0) - s.sacks - coming), 0, maxi(0, int(store_max() - s.sacks - coming)))
 	var sum: float = -s.money + n * sack_price(); s.loan += sum * 1.1; s.money = 0.0; s.stats.spent += n * sack_price(); s.books.out.feed = s.books.out.get("feed", 0.0) + n * sack_price()
 	if n: _truck("feed", {"n": n}, D.DELIVERY)
 	_rep(-D.RESCUE.rep); _say("rescue", {"sum": sum, "n": n})
 ## The heaviest pigs that are not ready yet. They bring less than a full-grown pig, but they bring it now, and they stop eating.
 func early_pigs() -> Array:
-	var list: Array = s.pigs.filter(func(p): return p.kind == "pig" and not p.mum and not p.sale and not p.away and not p.out and p.ill == "" and p.op == "" and sound(p) and not waits(p) and not ready(p))
+	var list: Array = s.pigs.filter(func(p): return p.kind == "pig" and not p.mum and not p.has("guest") and not p.sale and not p.away and not p.out and p.ill == "" and p.op == "" and sound(p) and not waits(p) and not ready(p))
 	list.sort_custom(func(a, b): return weight(a) > weight(b)); var want := burn() * 4.0 + 200.0; var got := 0.0; var out := []
 	for p in list: if got < want and out.size() < maxi(6, list.size() * 2 / 5): out.append(p); got += price(p)
 	return out
@@ -425,10 +425,9 @@ func _auto_cash() -> void:
 func _auto_feed() -> void:
 	var coming := 0.0
 	for t in s.trucks: if t.kind == "feed": coming += t.n
-	var mouths: int = s.pigs.filter(func(p): return not p.mum).size()
-	var eat := appetite() if not _barns.is_empty() else 0.0     # minutes of feed, counted for the pigs a big farm really has
-	if mouths == 0 or usable() + coming > minf(store_max() * 0.5, 12.0 + maxf(mouths * 1.6, eat * 2.5)): return
-	var n := mini(int(minf(store_max(), 16.0 + maxf(mouths * 2.4, eat * 4.5)) - usable() - coming), int(maxf(s.money * 0.45, tab_max() - s.tab) / sack_price()))
+	var many := mouths(); var eat := appetite() if not _barns.is_empty() else 0.0     # minutes of feed, counted for the pigs a big farm really has
+	if many == 0 or usable() + coming > minf(store_max() * 0.5, 12.0 + maxf(many * 1.6, eat * 2.5)): return
+	var n := mini(int(minf(store_max(), 16.0 + maxf(many * 2.4, eat * 4.5)) - usable() - coming), int(maxf(s.money * 0.45, tab_max() - s.tab) / sack_price()))
 	if n >= 5 or (n >= 3 and s.sacks < 5.0): order_feed(n)
 func _auto_deliver() -> void:
 	var order: Array = s.deals.duplicate(); order.sort_custom(func(a, b): return a.due < b.due)
