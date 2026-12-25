@@ -139,8 +139,8 @@ func _make_hud() -> void:
 	var ch := row(12); ch.position = Vector2(16, 9); ch.mouse_filter = Control.MOUSE_FILTER_IGNORE; chip.add_child(ch); _hud.sky = Icon.new("clear", 34, YEL); _hud.sky.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ch.add_child(_hud.sky)
 	var cv := col(0); cv.mouse_filter = Control.MOUSE_FILTER_IGNORE; ch.add_child(cv); _hud.temp = text("", 19, PAPER, true); _hud.date = text("", 13, Color("a9b2b7")); cv.add_child(_hud.temp); cv.add_child(_hud.date)
 	var tr := row(8); tr.set_anchors_preset(Control.PRESET_TOP_RIGHT); tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN; tr.offset_top = 14; tr.offset_right = -16; tr.offset_left = -16; _root.add_child(tr); _hud.right = tr
-	for i in [["pause", func(): main.toggle_pause()], ["sound", func(): main.sound.on = not main.sound.on; refresh()], ["help", func(): call("help")]]:
-		var b := _square(i[0], i[1], 46); b.tooltip_text = {"pause": T("Pause or go on. Space does the same."), "sound": T("Sound on or off"), "help": T("How to play, and what the signs mean")}[i[0]]; tr.add_child(b); _hud["b_" + i[0]] = b.get_child(0)
+	for i in [["pause", func(): main.toggle_pause()], ["sound", func(): main.sound.on = not main.sound.on; refresh()], ["music", func(): main.music.flip(); refresh()], ["help", func(): call("help")]]:
+		var b := _square(i[0], i[1], 46); b.tooltip_text = {"pause": T("Pause or go on. Space does the same."), "sound": T("Sound on or off"), "music": T("Music on or off"), "help": T("How to play, and what the signs mean")}[i[0]]; tr.add_child(b); _hud["b_" + i[0]] = b.get_child(0)
 	_side = col(8); _side.position = Vector2(16, 90); _side.custom_minimum_size.x = 300; _side.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.add_child(_side)
 	_goal = card(PAPER, 14, 14, 11); _goal.custom_minimum_size.x = 300; _side.add_child(_goal); _order = card(Color("f1e3dd"), 14, 14, 11); _order.visible = false; _order.custom_minimum_size.x = 300; _side.add_child(_order)
 	_next = card(PAPER, 14, 14, 11); _next.visible = false; _next.custom_minimum_size.x = 300; _side.add_child(_next)
@@ -192,7 +192,7 @@ func refresh() -> void:
 	var s = main.farm.s
 	_hud.money.text = cash(s.money) if s.money < 1.0e7 else "$%.0f万" % (s.money / 1.0e4) if Lang.code == "zh" else "$%.1f million" % (s.money / 1.0e6); _hud.price.text = "$%.2f/kg" % s.market.price; _hud.graph.plot(s.market.hist); _hud.feed.text = "%d/%d" % [int(s.sacks), int(main.farm.store_max())]; _hud.meds.text = str(s.meds); _hud.rep.text = "%d%%" % int(s.rep)
 	_hud.money.add_theme_color_override("font_color", Color("e08a72") if s.money < 0 else YEL); _hud.feed.add_theme_color_override("font_color", Color("e08a72") if s.sacks < 10 else PAPER)
-	_hud.b_pause.kind = "go" if main.paused else "pause"; _hud.b_pause.queue_redraw(); _hud.b_sound.kind = "sound" if main.sound.on else "mute"; _hud.b_sound.queue_redraw()
+	_hud.b_pause.kind = "go" if main.paused else "pause"; _hud.b_pause.queue_redraw(); _hud.b_sound.kind = "sound" if main.sound.on else "mute"; _hud.b_sound.queue_redraw(); _hud.b_music.kind = "music" if main.music.on else "nomusic"; _hud.b_music.queue_redraw()
 	_hud.chip.position.x = _hud.top.position.x + _hud.top.get_combined_minimum_size().x + 10.0
 	_hud.u_price.text = T("Pork: ") + main.farm.market_word().to_lower(); var sky: String = s.weather.kind
 	if _hud.sky.kind != sky: _hud.sky.kind = sky; _hud.sky.color = YEL if sky in ["clear", "heat"] else Color("c9d2d8"); _hud.sky.queue_redraw()

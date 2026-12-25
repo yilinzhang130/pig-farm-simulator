@@ -135,7 +135,8 @@ func play() -> void:
 	print("CLICKS play: %d failed" % bad); get_tree().quit()
 
 func controls() -> void:
-	main.ui.title(false); await wait(20); await press("Other lands"); await wait(5); await press("Duroc"); await press("Start with"); await ok("a farm starts for the controls test", main.playing)
+	main.music.file = "user://playtest_music.txt"; main.ui.title(false); await wait(20); var note_ := func(): return main.ui._over.find_children("*", "Button", true, false).filter(func(b): return b.tooltip_text == "Music on or off")[0].get_global_rect().get_center()
+	var tune: bool = main.music.on; await click(note_.call()); await wait(4); await ok("the start screen turns the music off", main.music.on != tune); await snap("m1_title_off"); await click(note_.call()); await wait(4); await ok("and on again", main.music.on == tune); await snap("m2_title_on"); await press("Other lands"); await wait(5); await press("Duroc"); await press("Start with"); await ok("a farm starts for the controls test", main.playing)
 	if not main.playing: get_tree().quit(); return
 	var f = main.farm; f.s.money = 9000.0; f.build("grow", Rect2i(8, 11, 5, 4), 0); f.build("mother", Rect2i(14, 11, 3, 4), 0); f.buy_pigs("duroc", true, 6, f.rooms_of("grow")[0].id); f.buy_adult("sow", "duroc", f.rooms_of("mother")[0].id); f.order_feed(60); f.tick(60.0); await rest(1.0)
 	var g = f.rooms_of("grow")[0]; var y0: float = main.yaw; await key(KEY_E); await ok("E turns the view", main.yaw > y0); await key(KEY_Q); await rest(1.0)
@@ -152,6 +153,7 @@ func controls() -> void:
 	await press("People"); await press("Manage"); await ok("a person can be opened", main.ui.sel_person != 0); await key(KEY_ESCAPE)
 	await press("Money"); await press("Borrow"); await ok("a loan can be taken", f.s.loan > 0); await key(KEY_ESCAPE)
 	await key(KEY_SPACE); await ok("Space pauses", main.paused); var t0: float = main.farm.s.t; await wait(10); await ok("time stops while paused", main.farm.s.t == t0); await key(KEY_SPACE)
+	var bell: bool = main.sound.on; var knob: Vector2 = main.ui._hud.b_music.get_parent().get_global_rect().get_center(); await click(knob); await ok("the note button turns only the music off", main.music.on != tune and main.sound.on == bell and FileAccess.get_file_as_string(main.music.file) == ("off" if tune else "on")); await snap("m3_farm_off"); await click(knob); await ok("and the music on again", main.music.on == tune); await snap("m4_farm_on"); DirAccess.remove_absolute(ProjectSettings.globalize_path(main.music.file))
 	var f0: Vector3 = main.focus; await drag(screen(20, 4), screen(18, 6)); await ok("dragging the land moves the view", main.focus.distance_to(f0) > 0.5)
 	main.save(); var was := [main.farm.s.pigs.size(), main.farm.s.stats.sold, main.farm.s.rooms.size(), int(main.farm.s.money)]
 	main.farm.new_farm("duroc", 1); main.redraw(); main.resume(); await wait(5); await ok("saving and loading brings the farm back", was == [main.farm.s.pigs.size(), main.farm.s.stats.sold, main.farm.s.rooms.size(), int(main.farm.s.money)])
