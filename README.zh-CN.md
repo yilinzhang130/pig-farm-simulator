@@ -1,9 +1,9 @@
 # 养猪场模拟器
 
-**[English](README.md)** · **[下载](#下载)** · **[看宣传片](https://github.com/yilinzhang130/pig-farm-simulator/blob/main/press/trailer.mp4)**
+**[English](README.md)** · **[下载](#下载)** · **[宣传片](https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4)**
 
-<p align="center"><a href="https://github.com/yilinzhang130/pig-farm-simulator/blob/main/press/trailer.mp4"><img src="press/trailer-preview.gif" alt="宣传片片段" width="720"></a></p>
-<p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/blob/main/press/trailer.mp4">▶ 点这里看完整宣传片（47秒，有声音）</a></b></p>
+<p align="center"><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4"><img src="press/trailer-poster.jpg" alt="十头猪站在猪场前，中间有播放按钮" width="720"></a></p>
+<p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4">▶ 下载宣传片（47秒，9 MB，有声音）</a></b></p>
 
 从一栋猪舍开始，一直养到六层高的养猪大楼、自己的肉厂和几千名员工。这是一款俯视视角的养猪经营游戏，免费、开源、没有广告，支持中文和英文。
 
