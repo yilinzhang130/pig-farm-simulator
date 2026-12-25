@@ -662,6 +662,24 @@ func t_breaks() -> void:
 	# Foot-and-mouth they got over by themselves
 	f = feed_farm(); quiet(f); f.s.epi.next = 1.0e9; f._catch(f.s.pigs[0], "fmd", {"way": "air"}); f.s.epi.fmd = {"stage": "here", "left": 60.0, "told": true, "lost": 0, "paid": 0}; f.catch_up(900.0); run(f, 90.0); ok(f.s.epi.fmd.is_empty() and f.s.epi.ban <= 0.0 and f.s.pigs.size() == 12, "nobody closes a healthy farm"); finished += 1
 
+func t_later() -> void:
+	# What stays behind from an earlier illness, an earlier vaccine or an earlier farm
+	var f = feed_farm(); quiet(f); f.s.epi.next = 1.0e9; f.s.epi.fmd_t = 1.0e9; var p: Dictionary = f.s.pigs[0]; f._catch(p, "ped"); p.hp = 40.0; f._cure(p); ok(p.nursed, "a pig with diarrhoea gets water and salts once"); f._over_it(p); p.safe = 0.0
+	f._catch(p, "dysentery"); ok(not p.nursed, "its next illness is a new one"); f._needs = []; f._need("treat", "treat:%d" % p.id, f.room(p.room), p.id, 9.0); ok(f._needs.any(func(n): return n.kind == "treat" and n.id == p.id), "and somebody treats it")
+	f = feed_farm(); quiet(f); for q in f.s.pigs: q.vac.fmd = [0.0, f.s.t - 5.0]
+	f.s.shots.fmd = false; f._catch(f.s.pigs[0], "fmd", {"way": "air"}); f.s.epi.fmd = {"stage": "here", "left": 60.0, "told": true, "lost": 0, "paid": 0}; var other: int = f.s.pigs[0].room; pen(f, "grow", Vector2i(12, 4), Vector2i(5, 5)); f.s.pigs[-1].room = f.s.rooms[-1].id; f._index()
+	ok(f.report_fmd() == "" and f.s.pigs.size() >= 1 and f.s.pigs.all(func(q): return q.vac.fmd[1] > f.s.t + 60.0), "the vets renew vaccines that have run out (%d pigs left, pen %d gone)" % [f.s.pigs.size(), other])
+	# Air filters also slow down blue ear disease from pig to pig
+	var got := []; for on in [false, true]:
+		f = modern(); quiet(f); f.auto_build("finish", Vector2i(8, 6)); var r: Dictionary = f.rooms_of("finish")[-1]; f.s.care.gear = {}; if on: f.s.care.gear.filter = true
+		var a: Dictionary = f._make_pig("pig", "large_white", r.id, 100.0); var b: Dictionary = f._make_pig("pig", "large_white", r.id, 100.0); f.s.pigs.append(a); f.s.pigs.append(b); f._index(); f.s.t += 100.0; a.ill = "prrs"; var n := 0
+		for i in 3000: b.ill = ""; b.safe = 0.0; b.vac = {}; f._fall_ill(b, 0.0); n += int(b.ill == "prrs" and b.src.way == "pig")
+		got.append(n)
+	ok(f.has_guard("filter") and got[0] > 300 and got[1] < got[0] * 0.45, "filters stop most of it (%d without, %d with)" % got)
+	# A new farm in the same game starts with its own worth
+	f = farm(); f.s.t = 5000.0; f.s.money = 100.0; f.take_land("meadow", "own"); for i in 5: f._add_room("grow", Rect2i(1, 1, 4, 4), 0)
+	var rich: float = f.worth(); f.new_farm("duroc", 5, "village"); ok(f.worth() < 9000.0 and absf(f.worth() - f.worth_parts().values().reduce(func(x, y): return x + y, 0.0)) < 1.0, "a new farm is worth what it has ($%d, the last one $%d)" % [f.worth(), rich]); finished += 1
+
 # ---------------------------------------------------------------- land, raising pigs, permits, the telephone
 func quiet(f) -> void: f.s.weather = {"kind": "clear", "left": 9.0e6}; f.s.care.plague_t = 1.0e9; f.s.care.visit_t = 1.0e9; f.s.care.ask_t = 1.0e9; f.s.ring.next = 1.0e9
 func t_land() -> void:
@@ -794,7 +812,7 @@ func t_growauto() -> void:
 	var e = Farm.new(); e.new_farm("duroc", 4, "modern"); e.run_all(true); for k in ["land", "raise", "permit", "calls"]: e.s.auto[k] = false
 	e.max_step = 0.5; e.solid = false; e.s.money = 160000.0; run(e, 420.0); ok(e.s.land.is_empty() and e.s.raise.n.jobs == 0 and e.permits() == 0 and e.s.ring.paid == 0, "and does none of it when it is switched off"); finished += 1
 func _init() -> void:
-	var groups := ["joint", "guests", "breaks", "broke", "land", "fields", "sides", "better", "raise", "permits", "calls", "moves", "worth", "growauto", "spread", "newills", "footmouth", "shots", "feed", "feedbuy", "scraps", "feedadvice", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
+	var groups := ["joint", "guests", "breaks", "later", "broke", "land", "fields", "sides", "better", "raise", "permits", "calls", "moves", "worth", "growauto", "spread", "newills", "footmouth", "shots", "feed", "feedbuy", "scraps", "feedadvice", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
 	var pick := OS.get_cmdline_user_args()
 	for g in groups:
 		if pick.is_empty() or pick.has(g):

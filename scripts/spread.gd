@@ -23,7 +23,7 @@ func _fall_ill(p, filth: float) -> void:
 		roll -= D.ILLS[q.ill].spread
 		if roll <= 0.0: from = q; break
 	if not catching(from.ill) or not can_catch(p, from.ill): return
-	if from.ill == "prrs" and rng.randf() < gift(p, "prrs"): return
+	if from.ill == "prrs" and rng.randf() < gift(p, "prrs") or _blocked(p, room(p.room), from.ill): return
 	_catch(p, from.ill, _from_pig(from))
 func can_catch(p, ill: String) -> bool: return p.ill == "" and s.t > p.safe and not p.away and not p.sale and not p.has("gone") and not protected(p, ill)
 func _from_pig(q) -> Dictionary: return {"way": "pig", "id": q.id, "name": q.name, "room": q.room, "x": q.x, "y": q.y}

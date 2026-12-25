@@ -7,7 +7,7 @@ var _worth_n := 0.0
 var _muck_owe := 0.0
 
 func _fill() -> void:
-	super()
+	super(); _worth_t = -1.0; _worth_n = 0.0      # another farm is worth something else
 	if not s.has("permit"): s.permit = {}
 	s.auto.merge({"permit": s.auto.all})
 
