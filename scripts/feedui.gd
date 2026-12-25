@@ -155,3 +155,7 @@ class StoreBar extends Control:
 		var st: Dictionary = farm.s.food.store; var all := 0.0; for k in st: all += st[k]
 		if all < 0.5: return
 		var x := 0.0; for k in tints: var w: float = st.get(k, 0.0) / all * size.x; if w > 0.0: draw_rect(Rect2(x, 0, w, size.y), tints[k]); x += w
+
+## An older farm hears once what changed with illness and feed.
+func whats_new_feed() -> void:
+	_dialog(T("What is new on your farm"), [T("You can now watch illness spread. Press H for the Health view: it shows who is ill, who can catch it, and why."), T("Six more real diseases can reach your farm. Each one asks you for a different decision, and Medicine has one vaccine plan for them all."), T("Supplies is now Feed. Maize, soybean meal, wheat and local feeds have their own prices, and every age gets its own recipe. Your pigs keep eating as before until you change something."), T("Kitchen scraps are gone from the shop. In China they are banned, because they can carry African swine fever.")], [[T("Open Feed"), open_supplies], [T("Let autopilot do it"), func(): ok(main.farm.set_auto("mix", true), "chime"), "green"], [T("Not now"), func(): pass, "soft"]])

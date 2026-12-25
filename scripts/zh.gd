@@ -3503,4 +3503,10 @@ const MAP := {
 	"No kitchen scraps": "不用泔水",
 	"Pork in them can carry the virus. That is why feeding them is banned.": "里面的猪肉可能带毒，所以才禁止用泔水喂猪。",
 	"Kitchen scraps are in the mix. Until they are eaten, African swine fever is three times as likely to get in.": "饲料里掺了泔水。吃完之前，非洲猪瘟传进来的可能性是平时的三倍。",
+	# news for older farms: illness and feed
+	"You can now watch illness spread. Press H for the Health view: it shows who is ill, who can catch it, and why.": "现在你能看到疾病怎样传播。按H键打开疫病视图：谁病了、谁会被传染、为什么，一看就明白。",
+	"Six more real diseases can reach your farm. Each one asks you for a different decision, and Medicine has one vaccine plan for them all.": "又有六种真实的猪病可能进入猪场。每一种都要你做不同的决定，药品菜单里有一套疫苗计划可以全部管起来。",
+	"Supplies is now Feed. Maize, soybean meal, wheat and local feeds have their own prices, and every age gets its own recipe. Your pigs keep eating as before until you change something.": "“物资”改成了“饲料”。玉米、豆粕、小麦和本地饲料各有各的价格，每个年龄段都有自己的配方。你不改，猪就照旧吃。",
+	"Kitchen scraps are gone from the shop. In China they are banned, because they can carry African swine fever.": "商店里不再卖泔水。中国禁止用泔水喂猪，因为它可能带有非洲猪瘟病毒。",
+	"Open Feed": "打开饲料",
 }

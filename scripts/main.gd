@@ -68,7 +68,7 @@ func _ready() -> void:
 func language(to: String) -> void:
 	save(); playing = false; Lang.use(to, true); get_tree().reload_current_scene()
 func start(breed: String, easy := false, kind := "village") -> void:
-	farm.new_farm(breed, 0, kind); for k in ["new_v4", "new_v5", "new_v6", "new_v7", "new_v8"]: farm.s.tips[k] = true
+	farm.new_farm(breed, 0, kind); for k in ["new_v4", "new_v5", "new_v6", "new_v7", "new_v8", "new_feed"]: farm.s.tips[k] = true
 	_begin()
 	if easy: farm.run_all(true); ui.note(T("Autopilot is running your farm. Watch it grow, and step in whenever you like."))
 	else: ui.note(T("Welcome to your farm. Start with the job at the top left."))
@@ -96,6 +96,8 @@ func resume() -> void:
 	elif farm.came_from < 10: ui.whats_new_rivals()
 	ui.reading = farm.came_from < 10
 	if farm.came_from < 9: ui.also_rivals()
+	if farm.came_from >= 10 and not farm.s.tips.has("new_feed"): ui.whats_new_feed(); ui.reading = true
+	farm.s.tips.new_feed = true
 func _begin() -> void:
 	playing = true; paused = false; go("farm"); Scenery.modern(farm.s.mode == "modern"); redraw(); focus = Vector3(11, 0, 13); far = 31.0
 func save() -> void:
