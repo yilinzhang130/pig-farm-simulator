@@ -859,6 +859,8 @@ const PERMIT := {"wait": 60.0, "village": 0.45, "muck": 0.35, "plant": 2, "compa
 
 ## Phone calls. Every one has an answer that costs nothing, and nobody minds when you do not pick up.
 const RING := {"first": 100.0, "gap": [110.0, 190.0], "left": 60.0}
+## A day's work for somebody else, when there is nothing else you can pay for. An estimate.
+const LEND := {"secs": 80.0, "village": 70, "modern": 150}
 static var RINGS := {
 	"brewer": {"who": "Old Brewery", "line": "We have warm barley left over, and it goes off tonight. Good pig feed. Do you want it?"},
 	"wedding": {"who": "Grandma Liu", "line": "My grandson is getting married! We need three fat pigs, and I will not have them from anybody else."},

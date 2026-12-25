@@ -3502,4 +3502,7 @@ const MAP := {
 	". Then the land down the road is yours to buy.": "。然后就能买下路那头的地。",
 	"Pick up": "接听",
 	"Let it ring": "不接",
+	"Lend a hand on another farm": "去别家猪场帮工",
+	"Back in a minute and a half. Your own farm has two hands less.": "一分半钟后回来。这段时间自己猪场少一双手。",
+	"%s: off to help on another farm": "%s：去别家猪场帮工了",
 }

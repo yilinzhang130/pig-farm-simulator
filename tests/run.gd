@@ -475,7 +475,7 @@ func _planmodern(some: Array) -> void:
 		ok(f.plan_steps().all(func(q): return q.done), "%s: the modern plan can be finished (%s: %s)" % [b, at, why]); ok(f.has_surgeon() and f.theatre() != null and f.s.tech.has("embryo"), "%s: with a surgeon, a surgery room and embryos" % b)
 	finished += 1
 func t_goals() -> void:
-	var f = auto_farm(); var won := []; f.event.connect(func(k, d): if k == "won": won.append(d.goal.name)); f.s.money = 10500.0; f.s.stats.sold = 41; f.s.rep = 61.0; run(f, 1.0); ok(f.s.won and f.s.grade == 1 and won.size() == 1, "the licence is the first goal")
+	var f = auto_farm(); var won := []; f.event.connect(func(k, d): if k == "won": won.append(d.goal.name)); f.s.money = 32000.0; f._worth_t = -1.0; f.s.stats.sold = 41; f.s.rep = 61.0; run(f, 1.0); ok(f.s.won and f.s.grade == 1 and won.size() == 1, "the licence is the first goal")
 	ok(f.goal_parts().size() == 5 and f.loan_max() == 5000, "then a bigger goal and a bigger loan"); f.s.money = 90000.0; f._worth_t = -1.0; f.s.stats.sold = 150; f.s.rep = 80.0; f.s.deals_done = 3; for k in ["line", "barn", "robot", "climate"]: f.s.tech[k] = true
 	run(f, 1.0); ok(f.s.grade == 2, "the second goal counts technology and contracts")
 	finished += 1
@@ -720,6 +720,13 @@ func t_moves() -> void:
 	# Out of land, out of money
 	var f = modern(); quiet(f); while f.auto_build("finish", Vector2i(8, 6)) == "": pass
 	ok(f.moves().any(func(q): return q.id == "land" and q.can) and f.moves().any(func(q): return q.id == "upgrade"), "a full yard: more land, or better barns"); f.s.money = 5.0; f.s.raise.t = 0.0; run(f, 1.0); f.s.money = -120.0; ok(f.moves().any(func(q): return q.id == "raise" and q.can), "less than no money: pigs of another company"); ok(f.do_move(f.moves().filter(func(q): return q.id == "raise")[0]) == "" and f.s.money > 100.0, "who pay at once"); f.s.money = -120.0; ok(f.moves()[0].can, "and the first line can be done now: " + f.moves()[0].title)
+	# Nothing to sell, nothing to buy, no pen free: work for somebody else
+	f = farm(); quiet(f); f.s.money = -20.0; f.s.ring.now = {}
+	for r in f.s.rooms.duplicate(): if r.kind == "grow": f.s.rooms.erase(r)
+	f.s.pigs.clear(); f._index(); f.s.offers = []; var way: Array = f.moves().filter(func(q): return q.can)
+	ok(way.size() == 1 and way[0].id == "lend", "nothing left: lend a hand (%s)" % str(way.map(func(q): return q.id)))
+	if way: ok(f.do_move(way[0]) == "" and f.s.money > 30.0 and f.s.staff.any(f.lent), "it pays at once"); ok(not f.can_lend(), "one at a time")
+	run(f, 85.0); ok(not f.s.staff.any(f.lent), "and back home again")
 	ok(f.secs_to(f.s.money) == 0.0 and f.secs_to(1.0e9) == -1.0, "it knows what is out of reach"); finished += 1
 func t_worth() -> void:
 	var f = modern(); quiet(f); f.s.money = 50000.0; f._worth_t = -1.0; var a: float = f.worth(); f.auto_build("finish", Vector2i(8, 6)); f._worth_t = -1.0; ok(absf(f.worth() - a) < 60.0, "a new barn does not make you poorer (%d, %d)" % [a, f.worth()]); f._worth_t = -1.0; a = f.worth(); f.take_land("meadow", "own"); f._worth_t = -1.0; ok(absf(f.worth() - a) < 5.0, "nor does land"); f.borrow(3000); f._worth_t = -1.0; ok(absf(f.worth() - a) < 5.0, "and borrowed money does not make you richer")
