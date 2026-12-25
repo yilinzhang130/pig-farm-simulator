@@ -15,7 +15,7 @@ func _fill() -> void:
 	s.food.merge({"recipe": {"young": r, "grow": r, "finish": r, "mothers": r}, "grain": "maize", "local": "", "wob": {}, "price": {}, "hist": {}, "hist_t": 0.0, "news": {}, "news_t": luck.randf_range(60.0, 130.0), "last": -1, "store": {}, "lack": 0.0, "deal": {}, "mill": false, "rot": 0.0, "lost": 0.0, "saved": 0.0, "offer": {}, "offer_t": Book.SCRAPS.first, "after": {}})
 	if not s.auto.has("mix"): s.auto.mix = bool(s.auto.get("all", false))
 	for k in Book.ORDER: if not s.food.price.has(k): s.food.wob[k] = 0.0; s.food.price[k] = Book.FEEDS[k].base; s.food.hist[k] = []
-	_blend = {}; _appetites(); _settle(); _reprice()
+	_blend = {}; _appetites(); _even_out(); _reprice()
 func rebuild_nav() -> void: super(); if s.has("food"): _reprice()
 
 # ---------------------------------------------------------------- who eats what
@@ -24,7 +24,7 @@ func recipe(p) -> String: return s.food.recipe[age_group(p)]
 ## How well a breed does on local feed: old Chinese breeds and the dear old breeds of other lands do, modern ones do not.
 func likes(p) -> float: return (_likes(p.breed) + _likes(p.breed2)) / 2.0
 static func _likes(b: String) -> float: var q: Dictionary = D.BREEDS[b]; return 1.0 if q.local or q.get("dear", false) else 0.0
-func herd_likes() -> float: var l: Array = s.pigs.filter(func(p): return p.kind == "pig" and not p.mum); return l.reduce(func(n, p): return n + likes(p), 0.0) / l.size() if l else _likes(s.breed)
+func herd_likes() -> float: var l: Array = s.pigs.filter(func(p): return p.kind == "pig" and not p.mum and not p.has("guest")); return l.reduce(func(n, p): return n + likes(p), 0.0) / l.size() if l else _likes(s.breed)
 func local_now() -> String: var k: String = s.food.local; return "" if k == "acorn" and season() < 2 and s.food.store.get("acorn", 0.0) < 1.0 else k
 func grain() -> String: return s.food.grain if s.food.grain != "cheap" else "maize" if price_of("maize") <= price_of("wheat") else "wheat"
 ## What one sack of a recipe holds.
@@ -36,7 +36,7 @@ func mix_of(r: String, with_local := true) -> Dictionary:
 func recipe_price(r: String) -> float: var m := mix_of(r); return m.keys().reduce(func(n, k): return n + m[k] * price_of(k), 0.0) + Book.RECIPES[r].extra
 func _appetites() -> void:
 	_eat = {"young": 0.0, "grow": 0.0, "finish": 0.0, "mothers": 0.0}
-	for p in s.pigs: if not p.mum and not p.sale: _eat[age_group(p)] += (0.12 * pow(real_kg(p), 0.68) * p.eat if p.kind == "pig" else 3.4 * pow(bulk(p), 0.68)) * (1.35 if _barns.has(p.room) else 1.0) * 60.0 / D.DAY / D.SACK_KG
+	for p in s.pigs: if not p.mum and not p.sale and not p.has("guest"): _eat[age_group(p)] += (0.12 * pow(real_kg(p), 0.68) * p.eat if p.kind == "pig" else 3.4 * pow(bulk(p), 0.68)) * (1.35 if _barns.has(p.room) else 1.0) * 60.0 / D.DAY / D.SACK_KG
 	var all: float = _eat.values().reduce(func(a, b): return a + b, 0.0); _blend = {}
 	for g in _eat:
 		var part: float = _eat[g] / all if all > 0.0 else 0.25; var m := mix_of(s.food.recipe[g])
@@ -46,7 +46,7 @@ func extra() -> float: var all := eaten(); return _eat.keys().reduce(func(n, g):
 
 # ---------------------------------------------------------------- the store
 ## Brings the ingredients in line with the total: what was eaten goes out by recipe, what came in without a list is the usual mix.
-func _settle() -> void:
+func _even_out() -> void:
 	var st: Dictionary = s.food.store; var sum: float = st.values().reduce(func(a, b): return a + b, 0.0); var d: float = s.sacks - sum
 	if _blend.is_empty(): _appetites()
 	if d > 0.001: for k in _blend: st[k] = st.get(k, 0.0) + _blend[k] * d
@@ -63,14 +63,16 @@ func _settle() -> void:
 		if left > 0.001: var all: float = st.values().reduce(func(a, b): return a + b, 0.0); for k in st: st[k] *= maxf(0.0, 1.0 - left / maxf(0.001, all))
 	if s.sacks < 0.5: s.food.lack = 0.0      # an empty store is hunger, not a bad mix
 	for k in st.keys(): if st[k] < 0.01: st.erase(k)
+## A harvest from your own land goes in as what it is.
+func store_crop(k: String, n: float) -> void: _even_out(); s.sacks += n; s.food.store[k] = s.food.store.get(k, 0.0) + n
 func _line() -> Array:
 	if s.sacks > eaten() * 0.8 or s.trucks.size() < 2: return s.trucks
 	return s.trucks.filter(func(t): return t.kind == "feed") + s.trucks.filter(func(t): return t.kind != "feed")
 func _unload(t) -> void:
 	var was: float = s.sacks; super(t); var n: float = s.sacks - was; var m: Dictionary = t.get("mix", {})
-	if m.is_empty() or n <= 0.0: _settle(); return
+	if m.is_empty() or n <= 0.0: _even_out(); return
 	for k in m: s.food.store[k] = s.food.store.get(k, 0.0) + m[k] * n
-	_settle()
+	_even_out()
 
 # ---------------------------------------------------------------- prices
 func usual(k: String) -> float: var g: Dictionary = Book.FEEDS[k]; return g.base * (1.0 + g.swing * cos((yday() / 90.0 - 0.5 - g.dear) * PI / 2.0))
@@ -113,7 +115,7 @@ func order_mix(n: float) -> Dictionary:
 	if all <= 0.0: return _blend.duplicate()
 	for k in need: need[k] /= all
 	return need
-func order_feed(n: int) -> String: _settle(); _reprice(); return _order(n, order_mix(float(n)))
+func order_feed(n: int) -> String: _even_out(); _reprice(); return _order(n, order_mix(float(n)))
 func _order(n: int, m: Dictionary) -> String:
 	var t: int = s.trucks.size(); var why: String = super.order_feed(n); if why: return why
 	var got: Dictionary = s.trucks[-1]; if s.trucks.size() <= t or got.kind != "feed": return ""
@@ -163,15 +165,16 @@ func _tick_damp(dt: float) -> void:
 
 # ---------------------------------------------------------------- what feed does to a pig
 func feed_growth(p, _r) -> float:
+	if p.has("guest"): return 1.0      # pigs of another company eat their own feed
 	var f: Dictionary = s.food; var k: float = Book.GROWTH[age_group(p)][recipe(p)] * (1.0 - 0.35 * f.lack); var l := local_now()
 	if l: k *= 1.0 - Book.LOCAL[l].slow * (1.0 - likes(p))
 	return k * (Book.SCRAPS.grow if scraps_in() else 1.0)
-func feed_risk(p, _r) -> float: return Book.RECIPES[recipe(p)].risk * (1.25 if scraps_in() else 1.0)
+func feed_risk(p, _r) -> float: return 1.0 if p.has("guest") else Book.RECIPES[recipe(p)].risk * (1.25 if scraps_in() else 1.0)
 func expected_litter(sow, f) -> float: return super(sow, f) * Book.LITTER[s.food.recipe.mothers]
 func smell() -> float: var all := eaten(); return clampf(super() * (1.0 + (_eat.keys().reduce(func(n, g): return n + Book.RECIPES[s.food.recipe[g]].smell * _eat[g], 0.0) / all if all > 0.0 else 0.0)), 0.0, 1.0)
 ## Too much protein right after weaning feeds the germs that cause oedema disease.
 func _fall_ill(p, filth: float) -> void:
-	if p.kind == "pig" and p.mum == 0 and p.age < 60.0 and s.food.recipe.young == "fast" and luck.randf() < 0.18 and can_catch(p, "edema"): _catch(p, "edema", {"way": "wean"}); return
+	if p.kind == "pig" and p.mum == 0 and p.age < 60.0 and not p.has("guest") and s.food.recipe.young == "fast" and luck.randf() < 0.18 and can_catch(p, "edema"): _catch(p, "edema", {"way": "wean"}); return
 	super(p, filth)
 func price(p) -> int: return int(super(p) * (1.0 + p.get("tasty", 0.0)) * (1.0 - p.get("fatty", 0.0)))
 ## What a pig has been fed shows in the meat after some months.
@@ -188,7 +191,7 @@ func take_scraps() -> String:
 	var n := scraps_n(); var cost := int(n * Book.SCRAPS.price); if s.food.offer.is_empty(): return T("Already gone")
 	if n < 5: return T("The feed store is full. Build another one")
 	if s.money < cost: return T("Not enough money")
-	_settle(); _pay(cost, "feed"); s.sacks += n; s.food.store.scraps = s.food.store.get("scraps", 0.0) + n; s.food.offer = {}; var roll := luck.randf()
+	_even_out(); _pay(cost, "feed"); s.sacks += n; s.food.store.scraps = s.food.store.get("scraps", 0.0) + n; s.food.offer = {}; var roll := luck.randf()
 	s.food.after = {"what": "fever" if roll < Book.SCRAPS.fever and herd() >= D.PLAGUE.pigs and s.care.plague.is_empty() else "found" if roll < Book.SCRAPS.fever + Book.SCRAPS.found else "none", "t": luck.randf_range(20.0, 45.0)}; return ""
 func refuse_scraps(tell: bool) -> void:
 	if s.food.offer.is_empty(): return
@@ -213,15 +216,15 @@ func _tick_scraps(dt: float) -> void:
 # ---------------------------------------------------------------- every second
 func _tick_care(dt: float) -> void:
 	super(dt); _tick_damp(dt); _food_t -= dt; if _food_t > 0.0: return
-	_food_t = 1.0; _appetites(); _settle(); _tick_prices(1.0); _reprice(); _tick_scraps(1.0); _flavour(1.0)
+	_food_t = 1.0; _appetites(); _even_out(); _tick_prices(1.0); _reprice(); _tick_scraps(1.0); _flavour(1.0)
 	var d: Dictionary = s.food.deal; if d and s.t > d.until: _deal_over()
-func _while_away() -> void: super(); if int(s.t) % 20 < 2: _appetites(); _settle()
+func _while_away() -> void: super(); if int(s.t) % 20 < 2: _appetites(); _even_out()
 
 # ---------------------------------------------------------------- advice
 func set_recipe(g: String, r: String) -> void: s.food.recipe[g] = r; _fresh()
 func set_grain(k: String) -> void: s.food.grain = k; _fresh()
 func set_local(k: String) -> void: s.food.local = k; _fresh()
-func _fresh() -> void: _appetites(); _settle(); _reprice()
+func _fresh() -> void: _appetites(); _even_out(); _reprice()
 ## What a recipe earns or loses in a month against another, for one age group: growth is worth money, and so is feed.
 func recipe_gain(g: String, to: String) -> float:
 	var now: String = s.food.recipe[g]; if to == now: return 0.0
@@ -269,6 +272,15 @@ func feed_advice() -> Array:
 			if n >= 5: out.append({"act": "bulk", "key": k, "n": n, "save": -against_usual(k) * Book.FEEDS[k].base * off() * n})
 	if why_no_mill() == "" and eaten() * 2.5 * _sack * Book.MILL.save * 14.0 > Book.MILL.cost: out.append({"act": "mill", "key": "", "save": eaten() * 2.5 * _sack * Book.MILL.save})
 	out.sort_custom(func(a, b): return a.save > b.save); return out
+func advice_text(a: Dictionary) -> String:
+	match a.act:
+		"recipe": return T("Give %s the recipe \"%s\"") % [Book.AGE[a.key].short, Book.RECIPES[a.to].name]
+		"grain": return T("Buy whichever grain is cheaper. Now that is %s") % low(Book.FEEDS[a.key].name)
+		"local": return T("Mix in %s from farmers nearby") % low(Book.FEEDS[a.key].name) if a.key else T("Stop the local feed")
+		"fix": return T("Fix today's prices, before %s gets dear") % low(Book.FEEDS[a.key].name)
+		"bulk": return T("Stock up on %s while it is cheap") % low(Book.FEEDS[a.key].name)
+	return T("Build your own feed mill")
+func advice_cost(a: Dictionary) -> float: return a.n * price_of(a.key) if a.act == "bulk" else float(Book.MILL.cost) if a.act == "mill" else 0.0
 func take_advice(a: Dictionary) -> String:
 	match a.act:
 		"recipe": set_recipe(a.key, a.to)
@@ -284,6 +296,6 @@ func _auto_mix() -> void:
 	if s.t < s.food.get("wait", 0.0): return
 	s.food.wait = s.t + 9.0
 	for a in feed_advice():
-		var cost: float = a.n * price_of(a.key) if a.act == "bulk" else float(Book.MILL.cost) if a.act == "mill" else 0.0
+		var cost := advice_cost(a)
 		if cost > 0.0 and s.money < cost + reserve() + (1500.0 if a.act == "mill" else 200.0): continue
 		if take_advice(a) == "": _say("auto_feed", a); return

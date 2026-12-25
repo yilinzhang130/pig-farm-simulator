@@ -13,7 +13,7 @@ func farm_news(kind: String, d: Dictionary) -> void:
 			if farm.s.auto.mix: radio(t)
 			elif d.up and farm.s.food.deal.is_empty(): offer(t, T("Fix today's prices"), func(): if ok(farm.fix_price(), "chime"): note(T("Your prices are fixed for the next %d sacks") % farm.s.food.deal.n))
 			else: offer(t, T("See"), Callable(self, "open_supplies"))
-		"auto_feed": note(_advice_text(d) + T(". Done by itself"))
+		"auto_feed": note(main.farm.advice_text(d) + T(". Done by itself"))
 		"feed_deal_over":
 			if d.fee > 0: note(T("Your feed contract has ended. The sacks you did not take cost %s") % cash(d.fee), true)
 			else: note(T("Your feed contract has ended. It saved %s") % cash(d.gain) if d.gain >= 0 else T("Your feed contract has ended. Prices fell, so it cost %s more") % cash(-d.gain))
@@ -35,20 +35,12 @@ func _feed_view() -> void:
 	add(_advice_card(farm)); _store_part(farm); _recipe_part(farm); _price_part(farm); _keep_part(farm)
 
 # ---- what to do now
-func _advice_text(a: Dictionary) -> String:
-	match a.act:
-		"recipe": return T("Give %s the recipe \"%s\"") % [Book.AGE[a.key].short, Book.RECIPES[a.to].name]
-		"grain": return T("Buy whichever grain is cheaper. Now that is %s") % main.farm.low(Book.FEEDS[a.key].name)
-		"local": return T("Mix in %s from farmers nearby") % main.farm.low(Book.FEEDS[a.key].name) if a.key else T("Stop the local feed")
-		"fix": return T("Fix today's prices, before %s gets dear") % main.farm.low(Book.FEEDS[a.key].name)
-		"bulk": return T("Stock up on %s while it is cheap") % main.farm.low(Book.FEEDS[a.key].name)
-	return T("Build your own feed mill")
 func _advice_card(farm) -> Control:
 	var auto: bool = farm.s.auto.mix; var list: Array = farm.feed_advice(); var c := card(LEAF_TINT if list.is_empty() or auto else STRAW); var v := col(6); c.add_child(v); v.add_child(text(T("Feed advice"), 18, INK, true))
 	if farm.eaten() <= 0.0: v.add_child(text(T("Advice comes once you have pigs to feed."), 14, DIM, false, true))
 	elif list.is_empty(): v.add_child(text(T("Nothing to change. Your plan fits today's prices."), 14, GREEN, true, true))
 	for a in list.slice(0, 3):
-		var h := row(8); v.add_child(h); var t := col(0); h.add_child(t); t.add_child(text(_advice_text(a), 15, INK, true, true)); t.add_child(text((T("Saves about %s.") if a.act in ["bulk", "fix"] else T("Worth about %s a month.")) % cash(a.save), 13, GREEN, true, true))
+		var h := row(8); v.add_child(h); var t := col(0); h.add_child(t); t.add_child(text(main.farm.advice_text(a), 15, INK, true, true)); t.add_child(text((T("Saves about %s.") if a.act in ["bulk", "fix"] else T("Worth about %s a month.")) % cash(a.save), 13, GREEN, true, true))
 		var b := button(T("Buy %d") % a.n if a.act == "bulk" else T("Fix them") if a.act == "fix" else cash(Book.MILL.cost) if a.act == "mill" else T("Switch now"), func(): ok(farm.take_advice(a), "coin" if a.act in ["bulk", "mill"] else "chime"), "main", 13); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
 	if list.size() > 1 and not auto: v.add_child(button(T("Do all of it"), _take_all, "green", 14))
 	var h2 := row(10); v.add_child(h2); var w := col(0); h2.add_child(w); w.add_child(text(T("Run the feed plan by itself"), 15, INK, true, true)); w.add_child(text(T("Your team follows this advice, and sends the scraps man away."), 13, DIM, false, true))

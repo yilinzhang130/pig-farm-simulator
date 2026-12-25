@@ -85,12 +85,12 @@ func shot_cost(k: String) -> float: return Ill.SHOTS[k].cost
 ## Who still needs it, for the price on the button.
 func shot_list(k: String) -> Array:
 	match k:
-		"pcv": return s.pigs.filter(func(p): return p.kind == "pig" and p.age >= 14.0 and p.age < Ill.PCV.to and not p.vac.has("pcv") and _reach(p))
-		"fmd": return s.pigs.filter(func(p): return p.age >= 40.0 and (not p.vac.has("fmd") or p.vac.fmd[1] < s.t + 40.0) and _reach(p))
-		"parvo": return s.pigs.filter(func(p): return p.kind == "sow" and (p.st in ["ready", "rest"] or (p.st == "preg" and p.st_t < 8.0)) and (not p.vac.has("parvo") or p.vac.parvo[1] < s.t + 60.0) and _reach(p))
-		"ped": return s.pigs.filter(func(p): return p.kind == "sow" and p.st == "preg" and p.st_t > 78.0 and (not p.vac.has("ped") or p.vac.ped[1] < s.t + 240.0) and _reach(p))
+		"pcv": return s.pigs.filter(func(p): return p.kind == "pig" and p.age >= 14.0 and p.age < Ill.PCV.to and not p.vac.has("pcv") and _handy(p))
+		"fmd": return s.pigs.filter(func(p): return p.age >= 40.0 and (not p.vac.has("fmd") or p.vac.fmd[1] < s.t + 40.0) and _handy(p))
+		"parvo": return s.pigs.filter(func(p): return p.kind == "sow" and (p.st in ["ready", "rest"] or (p.st == "preg" and p.st_t < 8.0)) and (not p.vac.has("parvo") or p.vac.parvo[1] < s.t + 60.0) and _handy(p))
+		"ped": return s.pigs.filter(func(p): return p.kind == "sow" and p.st == "preg" and p.st_t > 78.0 and (not p.vac.has("ped") or p.vac.ped[1] < s.t + 240.0) and _handy(p))
 	return []
-func _reach(p) -> bool: return p.ill == "" and not p.away and not p.sale and not p.out and not p.has("gone") and room(p.room) != null
+func _handy(p) -> bool: return p.ill == "" and not p.away and not p.sale and not p.out and not p.has("gone") and room(p.room) != null
 func shot_bill(k: String) -> int: return ceili(shot_list(k).size() * shot_cost(k)) if k != "worm" else worm_rooms(0.15).reduce(func(n, r): return n + worm_cost(r), 0)
 func set_shot(k: String, on: bool) -> void: s.shots[k] = on; _shot_t = 0.0
 ## A lesson from an outbreak, turned into a rule.
@@ -157,9 +157,10 @@ func _tick_care(dt: float) -> void:
 	for r in s.rooms:
 		for ill in ["fmd", "flu"]:
 			var n: int = _by.get(r.id, []).filter(func(p): return p.ill == ill).size(); if n == 0 or rng.randf() > Ill.COURSE[ill].air * sqrt(n): continue
-			var others: Array = s.pigs.filter(func(p): return p.room != r.id and p.room and can_catch(p, ill)); if others.is_empty(): continue
+			var others: Array = s.pigs.filter(func(p): return p.room != r.id and p.room and can_catch(p, ill) and _same_air(r, room(p.room))); if others.is_empty(): continue
 			var p: Dictionary = others[rng.randi() % others.size()]; if has_guard("filter") and _barns.has(p.room) and rng.randf() < 0.75: continue
 			_catch(p, ill, {"way": "air", "room": r.id})
+func _same_air(_a, _b) -> bool: return true       # a field across the road is too far
 ## Which illness is about this season. A lorry, a cough or the wind brings it to the gate, and the gate may hold.
 func _expose() -> void:
 	if s.care.plague or s.epi.fmd or s.epi.cough: s.epi.next = 45.0; return              # one trouble at a time
@@ -243,7 +244,7 @@ func _tick_fmd(dt: float) -> void:
 	match g.stage:
 		"near":
 			g.t -= dt; if g.t > 0.0: return
-			var cover: Array = s.pigs.filter(_reach); var open: Array = cover.filter(func(p): return can_catch(p, "fmd")); var chance: float = Ill.FMD.comes * (0.55 if has_guard("wheel") else 1.0) * (0.6 if s.care.shut else 1.0) * (0.7 if has_guard("lock") and showers_on() else 1.0)
+			var cover: Array = s.pigs.filter(_handy); var open: Array = cover.filter(func(p): return can_catch(p, "fmd")); var chance: float = Ill.FMD.comes * (0.55 if has_guard("wheel") else 1.0) * (0.6 if s.care.shut else 1.0) * (0.7 if has_guard("lock") and showers_on() else 1.0)
 			if open.is_empty() or rng.randf() > open.size() / maxf(1.0, cover.size()): _kept("fmd", "vaccine"); _fmd_end()
 			elif rng.randf() > chance: _kept("fmd", "wheel" if has_guard("wheel") else "luck"); _fmd_end()
 			else: g.stage = "here"; _catch(open[rng.randi() % open.size()], "fmd", {"way": "air"})
@@ -263,12 +264,13 @@ func hide_fmd() -> void: if s.epi.fmd.get("stage", "") == "here": s.epi.fmd.stag
 func _report(part: float) -> void:
 	var g: Dictionary = s.epi.fmd; var list := fmd_ring(); var paid := 0
 	for p in list: paid += 15 if p.mum else int(_worth_well(p) * part)
-	for p in list: _ended(p, "taken"); p.gone = true
+	for p in list: _ended(p, "taken"); _taken(p); p.gone = true
 	s.money += paid; s.books["in"].grants = s.books["in"].get("grants", 0.0) + paid; g.lost += list.size(); g.paid += paid
 	s.pigs = s.pigs.filter(func(p): return not p.has("gone")); _index()
-	for p in s.pigs: if _reach(p) and not p.vac.has("fmd"): p.vac.fmd = [s.t + D.VACCINE_DELAY, s.t + Ill.SHOTS.fmd.last]
+	for p in s.pigs: if _handy(p) and not p.vac.has("fmd"): p.vac.fmd = [s.t + D.VACCINE_DELAY, s.t + Ill.SHOTS.fmd.last]
 	s.epi.ban = Ill.FMD.ban; for d in s.deals: d.due += Ill.FMD.ban / D.DAY
 	g.stage = "ban"; g.told = true; _say("fmd_cleared", {"n": list.size(), "paid": paid})
+func _taken(_p) -> void: pass
 func _caught_out() -> void:
 	var fine := int(clampf(s.money * 0.2, 0.0, 400.0 + 30.0 * herd())); _pay(fine, "fines"); _rep(-18.0); _report(0.0); _say("fmd_caught", {"fine": fine})
 func sell(ids: Array, deal = null) -> String:

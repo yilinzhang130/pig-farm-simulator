@@ -5,7 +5,7 @@ extends SceneTree
 ## Pigs are solid here, as in the real game. SOLID=0 is faster, but hides workers who get stuck. MODE=modern plays the modern farm.
 ## plain: builds more of the same, sells pigs as soon as they are ready, never signs a contract or buys technology.
 const D = preload("res://scripts/data.gd")
-const Farm = preload("res://scripts/farm.gd")
+const Farm = preload("res://scripts/choices.gd")
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var breed := a[0]; var lazy: bool = a[1] == "lazy"; var mins := int(a[2])
 	var f = Farm.new(); f.new_farm(breed, int(a[3]), "modern" if OS.get_environment("MODE") == "modern" else "village"); f.max_step = 0.25; f.solid = OS.get_environment("SOLID") != "0"; if lazy: f.run_all(true)

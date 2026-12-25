@@ -55,6 +55,13 @@ func _art(c: Vector2, s: float, col: Color) -> void:
 	elif kind == "star":
 		var p := PackedVector2Array(); for i in 10: var r := (10.0 if i % 2 == 0 else 4.4) * s; p.append(c + Vector2(sin(i * PI / 5) * r, -cos(i * PI / 5) * r))
 		draw_colored_polygon(p, col)
+	elif kind == "grow":       # a young plant
+		_line(c, s, [[0, 10], [0, -2]], col, 2.6); _poly(c, s, [[0, 0], [-3, -7], [-10, -8], [-8, -2], [-4, 0.5]], col); _poly(c, s, [[0, -3], [3, -9], [10, -10], [8, -4], [4, -2]], col); _line(c, s, [[-8, 10], [8, 10]], col, 2.4)
+	elif kind == "phone":
+		_poly(c, s, [[-9, -8], [-4, -10], [-1, -4], [-4, -1.5]], col); _poly(c, s, [[-9, -8], [-4, -1.5], [1.5, 4], [8, 9], [2, 9.5], [-6, 3]], col); _poly(c, s, [[1.5, 4], [4, 1], [10, 4], [8, 9]], col)
+	elif kind == "permit":     # a paper with a seal
+		_poly(c, s, [[-8, -10], [5, -10], [8, -7], [8, 4], [-8, 4]], col); draw_circle(c + Vector2(3, 5) * s, 4.6 * s, col.lightened(0.25)); _poly(c, s, [[0, 7], [3, 9], [6, 7], [6, 12], [3, 10], [0, 12]], col.lightened(0.25))
+		var pale := Color("f8f7f4"); _line(c, s, [[-5, -6], [4, -6]], pale, 1.5); _line(c, s, [[-5, -2.5], [4, -2.5]], pale, 1.5)
 	elif kind == "pause": _poly(c, s, [[-7, -8], [-2, -8], [-2, 8], [-7, 8]], col); _poly(c, s, [[2, -8], [7, -8], [7, 8], [2, 8]], col)
 	elif kind == "go": _poly(c, s, [[-5, -9], [9, 0], [-5, 9]], col)
 	elif kind in ["sound", "mute"]:

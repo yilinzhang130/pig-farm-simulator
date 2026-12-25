@@ -145,6 +145,18 @@ static var LEVELS := {
 	"mother": [
 		{"name": "Birthing suite", "base": 250, "tile": 35, "tech": "barn", "text": "Warm floors. Bigger litters, and far fewer newborns are lost."},
 		{"name": "Smart nursery", "base": 700, "tile": 90, "tech": "smart", "text": "Helps every birth, feeds, cleans and sets the temperature by itself."}],
+	"finish": [
+		{"name": "Slatted finishing barn", "base": 250, "tile": 18, "tech": "", "text": "Muck falls through the floor. Holds 15% more pigs, stays cleaner, and is washed in half the time."},
+		{"name": "Smart finishing barn", "base": 700, "tile": 38, "tech": "scale", "text": "Holds 30% more pigs than a plain barn, and they grow 6% faster. Cameras, cool air and feeders work together."}],
+	"nursery": [
+		{"name": "Warm-floor nursery", "base": 250, "tile": 18, "tech": "", "text": "Piglets lie on a warm, dry floor. Holds 15% more, stays cleaner, and is washed in half the time."},
+		{"name": "Smart nursery barn", "base": 650, "tile": 38, "tech": "feedai", "text": "Holds 30% more piglets than a plain nursery, and they grow 6% faster."}],
+	"breed": [
+		{"name": "Slatted breeding barn", "base": 250, "tile": 18, "tech": "", "text": "Holds 15% more mothers, stays cleaner, and is washed in half the time."},
+		{"name": "Smart breeding barn", "base": 650, "tile": 35, "tech": "camera", "text": "Holds 30% more mothers than a plain barn. Cameras see how each of them is doing."}],
+	"farrow": [
+		{"name": "Warm-floor birth barn", "base": 300, "tile": 20, "tech": "", "text": "A warm floor for the piglets, a cool one for the mother. More newborns live, and they grow 8% faster."},
+		{"name": "Smart birth barn", "base": 700, "tile": 40, "tech": "ears", "text": "Hears when a mother starts and when a piglet is stuck, and helps every birth by itself."}],
 	"feed": [{"name": "Feed silo", "base": 400, "tile": 40, "tech": "", "text": "Holds two and a half times more, and bulk feed costs 8% less."}],
 	"vet": [{"name": "Animal clinic", "base": 700, "tile": 60, "tech": "camera", "text": "Vaccines cost a third less, and cures are twice as fast."}],
 	"office": [{"name": "Control room", "base": 900, "tile": 60, "tech": "", "text": "Screens for every barn. Your team works 5% faster, and new technology takes a quarter less time."}],
@@ -198,11 +210,16 @@ static var BUYERS := {
 	"table": {"name": "Old Breeds Kitchen", "text": "A group of restaurants that cooks rare breeds, and pays for the flavour.", "share": [0.20, 0.45], "days": [90.0, 140.0], "rate": [1.22, 1.36], "kg": 105, "rep": 0, "grade": 0, "breeds": ["laiwu", "luchuan", "tibetan", "bama", "berkshire", "tamworth", "spots", "saddleback", "iberian", "mangalica", "mong_cai", "kunekune"], "mood": 0.0, "fine": 0.05},
 	"hotel": {"name": "Lotus Hotel", "text": "Pays well for happy pigs.", "share": [0.15, 0.35], "days": [70.0, 110.0], "rate": [1.28, 1.42], "kg": 105, "rep": 65, "grade": 0, "breeds": [], "mood": 0.6, "fine": 0.10},
 	"export": {"name": "Harbour Export", "text": "Very big orders for lean, fast-growing breeds.", "share": [0.80, 1.30], "days": [140.0, 200.0], "rate": [1.18, 1.30], "kg": 110, "rep": 70, "grade": 1, "breeds": ["large_white", "landrace", "duroc", "pietrain", "hampshire", "berkshire"], "mood": 0.0, "fine": 0.15},
+	"island": {"name": "Pearl Island Markets", "text": "Buys from across the sea, and only from farms with a clean farm certificate.", "share": [0.30, 0.55], "days": [100.0, 150.0], "rate": [1.26, 1.40], "kg": 105, "rep": 0, "grade": 0, "breeds": [], "mood": 0.0, "fine": 0.10, "permit": "safe"},
+	"breeders": {"name": "Breeders' Union", "text": "A few happy, healthy pigs to breed from, at about twice the price.", "share": [0.04, 0.09], "days": [80.0, 120.0], "rate": [1.95, 2.25], "kg": 105, "rep": 0, "grade": 0, "breeds": [], "mood": 0.55, "fine": 0.0, "permit": "breeder"},
+	"wedding": {"name": "Grandma Liu", "text": "Three fat pigs for a wedding.", "share": [0.02, 0.02], "days": [60.0, 60.0], "rate": [1.55, 1.70], "kg": 100, "rep": 0, "grade": 0, "breeds": [], "mood": 0.0, "fine": 0.0, "permit": "call"},
 	"green": {"name": "Green Basket", "text": "Pays very well, but only buys from farms with an A from the inspector.", "share": [0.20, 0.40], "days": [80.0, 120.0], "rate": [1.45, 1.60], "kg": 105, "rep": 0, "grade": 0, "breeds": [], "mood": 0.6, "fine": 0.10, "mark": "A"},
 }
 
 const SACK_KG := 50.0
 const AID_WAIT := 120.0       # seconds between rescues from the neighbour
+const RESCUE := {"wait": 40.0, "rep": 1.5}      # how long a farm may be below zero before the bank steps in, and what it costs of the good name
+const STANDBY := 0.2          # an empty, washed barn has its fans turned down to this share of the power (an estimate)
 const CART := 10.0
 const STORE_PER_TILE := 12
 const MED_PRICE := 16
@@ -305,11 +322,11 @@ static var CO_GOALS := [
 	{"name": "Be number one", "done": "Nobody in the country raises more pigs than you", "rank": 1, "gift": 0},
 ]
 static var GOALS := [
-	{"name": "Earn your farm licence", "done": "You earned your farm licence", "money": 10000, "sold": 40, "rep": 60, "tech": 0, "deals": 0, "gift": 0},
-	{"name": "Become a modern farm", "done": "You run a modern farm", "money": 20000, "sold": 150, "rep": 70, "tech": 4, "deals": 3, "gift": 2000},
-	{"name": "Become a pork company", "done": "You run a pork company", "money": 60000, "sold": 400, "rep": 80, "tech": 9, "deals": 10, "gift": 8000},
-	{"name": "Own the whole chain", "done": "Your pork goes from birth to the shop", "money": 100000, "sold": 600, "rep": 80, "tech": 9, "deals": 10, "line": 150, "gift": 12000},
-	{"name": "Build a famous brand", "done": "Everybody knows your brand", "money": 200000, "sold": 900, "rep": 85, "tech": 10, "deals": 10, "line": 400, "fame": 60, "gift": 30000},
+	{"name": "Earn your farm licence", "done": "You earned your farm licence", "worth": 30000, "sold": 40, "rep": 60, "tech": 0, "deals": 0, "gift": 0},
+	{"name": "Become a modern farm", "done": "You run a modern farm", "worth": 75000, "sold": 150, "rep": 70, "tech": 4, "deals": 3, "gift": 2000},
+	{"name": "Become a pork company", "done": "You run a pork company", "worth": 150000, "sold": 400, "rep": 80, "tech": 9, "deals": 10, "gift": 8000},
+	{"name": "Own the whole chain", "done": "Your pork goes from birth to the shop", "worth": 200000, "sold": 600, "rep": 80, "tech": 9, "deals": 10, "line": 150, "gift": 12000},
+	{"name": "Build a famous brand", "done": "Everybody knows your brand", "worth": 400000, "sold": 900, "rep": 85, "tech": 10, "deals": 10, "line": 400, "fame": 60, "gift": 30000},
 ] + CO_GOALS
 static var STEPS := [
 	["pen", "Build a growing pen", "Open Build, pick Growing pen, then drag out at least 4 by 4 tiles.", 0],
@@ -329,6 +346,7 @@ static var STEPS := [
 ]
 
 static var TIPS := {
+	"raise": "These pigs belong to another company. They pay for the feed, and you are paid when the lorry comes back for them. Healthy pigs earn a bonus, and every pig that dies costs you a fine.",
 	"wash": "A barn is empty. Wash it before the next group moves in, or they catch whatever the last one left behind. Your team does it unless you are short of hands.",
 	"shower": "Everybody showers and changes into clean clothes on the way in and out of every barn. Germs travel on hair, hands and boots, so one person who skips it can make a whole barn ill.",
 	"carried": "Somebody carried an illness from one barn into another on their clothes. If everybody showers in and out of every barn, that stops. You choose the rule in Control.",
@@ -514,11 +532,11 @@ const SITE := {
 const SITE_WIDE := {"surgery": [[1, 8]], "finish": [[0, 0], [8, 0], [16, 0]], "nursery": [[24, 1], [24, 8]], "breed": [[16, 7], [8, 7]], "farrow": [[19, 15], [10, 15]]}
 const SITE_SIZE := {"surgery": [4, 3], "finish": [8, 6], "nursery": [6, 5]}
 static var GOALS_MODERN := [
-	{"name": "Get the whole line running", "done": "Your farm runs from birth to market", "money": 30000, "sold": 100, "rep": 60, "tech": 1, "deals": 0, "gift": 0},
-	{"name": "Become an AI farm", "done": "You run an AI farm", "money": 80000, "sold": 450, "rep": 70, "tech": 5, "deals": 3, "gift": 6000},
-	{"name": "Become an industrial producer", "done": "You run an industrial pig company", "money": 250000, "sold": 1300, "rep": 80, "tech": 9, "deals": 10, "gift": 25000},
-	{"name": "Own the whole chain", "done": "Your pork goes from birth to the shop", "money": 300000, "sold": 1800, "rep": 80, "tech": 10, "deals": 10, "line": 500, "gift": 30000},
-	{"name": "Build a famous brand", "done": "Everybody knows your brand", "money": 500000, "sold": 2600, "rep": 85, "tech": 11, "deals": 12, "line": 1200, "fame": 70, "gift": 60000},
+	{"name": "Get the whole line running", "done": "Your farm runs from birth to market", "worth": 100000, "sold": 100, "rep": 60, "tech": 1, "deals": 0, "gift": 0},
+	{"name": "Become an AI farm", "done": "You run an AI farm", "worth": 240000, "sold": 450, "rep": 70, "tech": 5, "deals": 3, "gift": 6000},
+	{"name": "Become an industrial producer", "done": "You run an industrial pig company", "worth": 600000, "sold": 1300, "rep": 80, "tech": 9, "deals": 10, "gift": 25000},
+	{"name": "Own the whole chain", "done": "Your pork goes from birth to the shop", "worth": 750000, "sold": 1800, "rep": 80, "tech": 10, "deals": 10, "line": 500, "gift": 30000},
+	{"name": "Build a famous brand", "done": "Everybody knows your brand", "worth": 1000000, "sold": 2600, "rep": 85, "tech": 11, "deals": 12, "line": 1200, "fame": 70, "gift": 60000},
 ] + CO_GOALS
 static var STEPS_MODERN := [
 	["finish", "Build a finishing barn", "Open Build and choose \"Build it\". A whole group grows to market weight here.", 0],
@@ -798,3 +816,62 @@ static var DINNER := [
 	"You talked about piglets until the fish was cold.", "The duck was excellent. The karaoke was not.", "You both agreed on one thing: feed is too dear.", "Somebody sang. It was you.",
 	"They paid. That worries you a little.", "You swapped photographs of your best pigs. Nobody mentioned the children.",
 ]
+
+## ---- More ways to grow. When the yard is full, the money is gone or a goal is still far away, there is always something else to do.
+## Prices, rents, yields and fees are estimates. What the farmer of a real contract farm earns: Wens pays 200 to 250 yuan a pig (finance.eastmoney.com, 2025).
+## One pig brings in-game about what a real one does in dollars, so the fee is about 30 dollars, and a little more here because time is short.
+const GROUND_ORDER := ["meadow", "south", "terrace"]
+static var GROUND := {
+	"meadow": {"name": "The west meadow", "buy": 6000, "rent": 130, "rect": Rect2i(-22, 0, 22, 14), "walk": [], "barns": true, "size": 0.45, "text": "Next to your yard. Room for up to six more barns, or a field until you need it."},
+	"south": {"name": "The field across the road", "buy": 8000, "rent": 170, "rect": Rect2i(0, 27, 30, 15), "walk": [Rect2i(19, 23, 3, 4)], "barns": true, "size": 0.60, "text": "Room for up to six barns, with a gate, boots and clothes of its own. Swine fever on one side of the road never reaches the other."},
+	"terrace": {"name": "The rice terraces", "buy": 3500, "rent": 80, "rect": Rect2i(0, -30, 30, 24), "walk": [], "barns": false, "size": 1.0, "text": "Too steep for barns. Grow your own pig feed, or rice and vegetables to sell. Muck from your pigs makes everything grow."},
+}
+const GROUND_DEAL := {"village": 0.45, "back": 0.80, "deposit": 3.0}       # village prices; what you get back; minutes of rent paid first
+const CROP_ORDER := ["maize", "rice", "greens"]
+static var CROPS := {
+	"maize": {"name": "Maize", "cost": 150, "mins": 6.0, "sacks": 84, "cash": 0, "len": 210.0, "text": "Goes into your feed store. What does not fit is sold."},
+	"rice": {"name": "Rice", "cost": 180, "mins": 8.0, "sacks": 0, "cash": 1650, "len": 280.0, "text": "The most money, and the longest wait."},
+	"greens": {"name": "Vegetables", "cost": 90, "mins": 3.0, "sacks": 0, "cash": 470, "len": 160.0, "text": "Quick money. The village gets the first basket, and likes you for it."},
+}
+const FIELD := {"pigs": 90.0, "bare": 0.55, "wave": 0.30, "smell": 0.88}      # pigs that feed a whole field; the harvest without any muck; how far prices swing
+const HERD_MOST := 900                    # the manager stops building more places here
+const MORE := [1.0, 1.15, 1.30]            # places in a barn, by level
+const MORE_TOP := 1.60                     # and never more than this, however it is packed
+const WARM_KIDS := 1.08
+
+## Raising pigs that belong to somebody else.
+static var RAISE := {
+	"young": {"name": "Young pigs", "fee": 46, "age": [58.0, 68.0], "text": "From 30 kg to market weight."},
+	"half": {"name": "Half-grown pigs", "fee": 25, "age": [98.0, 108.0], "text": "Only the last part. Less money, and sooner."},
+}
+const RAISING := {"up": 0.30, "ok": 0.03, "fine": 30, "bonus": 0.10, "trust": 0.04, "top": 0.24, "every": 100.0}
+const RAISE_BREED := {"ladle": "large_white", "banyan": "landrace", "lantern": "duroc", "comet": "duroc", "cloud": "landrace", "hill": "berkshire"}
+
+## Four permits, in any order. Each opens a new way to earn. Real ones: the disease prevention certificate, the environment permit, the breeding stock licence
+## and the slaughter licence. Fees and incomes are estimates.
+const PERMIT_ORDER := ["safe", "green", "breeder", "meat"]
+static var PERMITS := {
+	"safe": {"name": "Clean farm certificate", "fee": 900, "text": "Shows that no illness comes in or goes out.", "opens": "Pearl Island Markets buy from you, for about 30% more than the market."},
+	"green": {"name": "Green farm permit", "fee": 700, "text": "Shows that your muck goes to good use and does not trouble the village.", "opens": "You sell fertiliser: $0.35 a minute for every pig you keep."},
+	"breeder": {"name": "Breeding licence", "fee": 1200, "text": "Lets you sell pigs for breeding, not only for meat.", "opens": "Breeders order a few of your best pigs, for about twice the price."},
+	"meat": {"name": "Meat licence", "fee": 0, "text": "Lets you slaughter and sell your own pork.", "opens": "Your own meat factory, down the road."},
+}
+const PERMIT := {"wait": 60.0, "village": 0.45, "muck": 0.35, "plant": 2, "company": 3, "mood": 45.0, "mums": {"modern": 8, "village": 3}}    # two permits open the factory land, three the company
+
+## Phone calls. Every one has an answer that costs nothing, and nobody minds when you do not pick up.
+const RING := {"first": 100.0, "gap": [110.0, 190.0], "left": 60.0}
+static var RINGS := {
+	"brewer": {"who": "Old Brewery", "line": "We have warm barley left over, and it goes off tonight. Good pig feed. Do you want it?"},
+	"wedding": {"who": "Grandma Liu", "line": "My grandson is getting married! We need three fat pigs, and I will not have them from anybody else."},
+	"school": {"who": "The village school", "line": "Class 3B has never seen a real pig. May we come and look? They promise not to scream."},
+	"melon": {"who": "A melon farmer", "line": "My melons are hungry, and I hear you have muck. Lots of it. May I?"},
+	"break": {"who": "A lorry driver", "line": "My engine is dead, right outside your gate, and I have a load of young pigs in the back. Help!"},
+	"power": {"who": "The power company", "line": "It is a hot day and everybody has the air conditioning on. Switch off half your fans for two minutes, and we pay you."},
+	"star": {"who": "Xiao Mei, two million followers", "line": "Hi hi hi! I film cute animals. Are your pigs cute? Can I come now? I am already at the gate."},
+	"hand": {"who": "Crooked Hill Farm", "line": "Two mothers giving birth, one pair of hands. Can you send somebody over for a few minutes? I pay. And there is soup."},
+	"student": {"who": "The vet school", "line": "One of our students has to look at real pigs before the exam. She is very careful. Nearly always."},
+	"cover": {"who": "Lucky Cat Insurance", "line": "Pigs fall ill. It happens. For a small sum, it does not have to be your problem for the next ten minutes."},
+	"film": {"who": "A film crew", "line": "We need a farmyard for one scene. There is a car chase in it. A small one."},
+	"bank": {"who": "The village bank", "line": "Quiet day here. Pay back part of your loan now, and we forget a tenth of it."},
+	"scales": {"who": "The market inspector", "line": "Somebody bet me that nobody here can guess the weight of a pig. Shall I bring the scales?"},
+}

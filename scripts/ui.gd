@@ -86,13 +86,13 @@ func open_tech() -> void:
 			add(c), func(): return "%s%s%d" % [main.farm.s.tech.keys(), main.farm.s.research.get("id", ""), main.farm.rooms_of("office").size()])
 
 # ---------------------------------------------------------------- money
-static var BOOK := {"sales": "Market sales", "contracts": "Contracts", "meat": "Meat", "brand": "Your own brand", "toll": "Other farms' pigs", "factory": "Factory", "ads": "Advertising", "bonuses": "Bonuses", "biogas": "Biogas", "feed": "Feed", "wages": "Wages and training", "pigs": "Pigs and matings", "care": "Medicine and vaccines", "surgery": "Operations", "power": "Power", "showers": "Showers and laundry", "building": "Building and gear", "technology": "Technology", "fines": "Fines", "village": "Gifts to the village", "grants": "Paid by the vets", "cabbages": "Eaten cabbages", "company": "Pig company", "company_build": "Company buildings", "company_wages": "Company wages", "company_bank": "Company loan", "company_shares": "Shareholders", "other": "Other"}
+static var BOOK := {"land": "Land", "rent": "Rent for land", "fields": "Fields", "raising": "Pigs of other companies", "fertiliser": "Fertiliser", "calls": "Phone calls", "insurance": "Insurance", "sales": "Market sales", "contracts": "Contracts", "meat": "Meat", "brand": "Your own brand", "toll": "Other farms' pigs", "factory": "Factory", "ads": "Advertising", "bonuses": "Bonuses", "biogas": "Biogas", "feed": "Feed", "wages": "Wages and training", "pigs": "Pigs and matings", "care": "Medicine and vaccines", "surgery": "Operations", "power": "Power", "showers": "Showers and laundry", "building": "Building and gear", "technology": "Technology", "fines": "Fines", "village": "Gifts to the village", "grants": "Paid by the vets", "cabbages": "Eaten cabbages", "company": "Pig company", "company_build": "Company buildings", "company_wages": "Company wages", "company_bank": "Company loan", "company_shares": "Shareholders", "other": "Other"}
 ## Three ways out when the money ends before the pigs are ready.
 func _tight_card(farm) -> void:
 	var c := card(Color("f3d3cb")); var v := col(6); c.add_child(v); add(c); v.add_child(text(T("The money runs out before your first pigs are ready"), 16, RED, true, true))
 	var l := text("", 14, INK, false, true); v.add_child(l); _live.append(func(): l.text = T("Cash and feed last about %s. The first pigs are ready in about %s.") % [clock(farm.runway() * 60.0), clock(farm.first_sale() * 60.0)])
-	if farm.s.loan <= 0.0: var n: int = farm.loan_need(); v.add_child(button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "main", 14))
-	var list: Array = farm.early_pigs(); if list: v.add_child(button(T("Sell the %d heaviest pigs now, %s") % [list.size(), cash(list.reduce(func(q, p): return q + farm.price(p), 0))], func(): ok(farm.sell_for_feed(), "lorry"), "main" if farm.s.loan > 0.0 else "soft", 14)); v.add_child(text(T("They bring less than full-grown pigs, but they stop eating."), 13, DIM, false, true))
+	if farm.loan_room() >= 500: var n: int = farm.loan_need(); v.add_child(button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "main", 14))
+	var list: Array = farm.early_pigs(); if list: v.add_child(button(T("Sell the %d heaviest pigs now, %s") % [list.size(), cash(list.reduce(func(q, p): return q + farm.price(p), 0))], func(): ok(farm.sell_for_feed(), "lorry"), "main" if farm.loan_room() < 500 else "soft", 14)); v.add_child(text(T("They bring less than full-grown pigs, but they stop eating."), 13, DIM, false, true))
 	if not farm.s.auto.all: v.add_child(button(T("Let autopilot run the farm"), func(): farm.run_all(true); main.sound.play("chime"), "soft", 14))
 func open_money() -> void:
 	_open(T("Money"), func():
@@ -111,9 +111,13 @@ func open_money() -> void:
 			for k in names.slice(0, 7): var h := row(10); h.add_child(text(k, 14, INK, false, true)); h.add_child(text(T("%s, %d sold") % [cash(s.books.breeds[k].value / s.books.breeds[k].n), s.books.breeds[k].n], 14, DIM)); add(h)
 		head(T("Bank"))
 		if s.loan > 0: say(T("You owe %s. 15%% of each sale pays it back.") % cash(s.loan))
-		else:
-			say(T("Pay back 10% more than you borrow, from later sales. A bigger farm can borrow more.")); var h := row(6); add(h)
-			for n in farm.loan_sizes(): var b := button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "soft", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
+		var sizes: Array = farm.loan_sizes()
+		if s.loan <= 0: say(T("Pay back 10% more than you borrow, from later sales. A bigger farm can borrow more."))
+		elif sizes: say(T("The bank would lend you more, up to %s in all.") % cash(farm.loan_max()))
+		else: say(T("The bank will lend more once some of this is paid back, or once your pigs are worth more."), DIM, 13)
+		if sizes:
+			var h := row(6); add(h)
+			for n in sizes: var b := button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "soft", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
 		if s.tab > 0: say(T("You also owe the feed mill %s. A quarter of each sale pays it back.") % cash(s.tab)),
 	func(): return "%d%d%d%d" % [main.farm.s.loan / 100, main.farm.s.tab / 100, main.farm.s.t / 4.0, main.farm.s.grade])
 
@@ -414,7 +418,7 @@ func welcome_back(r: Dictionary) -> void:
 	_dialog(T("Welcome back"), lines, [[T("Back to work"), func(): pass]])
 func won(g: Dictionary) -> void:
 	var s = main.farm.s; var goals: Array = main.farm.goals(); var next: String = T("Next goal: %s.") % (goals[s.grade].name.left(1).to_lower() + goals[s.grade].name.substr(1)) if s.grade < goals.size() else T("There is nothing left to prove. Keep going as long as you like.")
-	_dialog(g.done, [T("%s in the bank, %d pigs sold and a good name of %d%%.") % [cash(s.money), s.stats.sold, int(s.rep)]] + ([T("The county gives you %s towards the next step.") % cash(g.gift)] if g.gift else []) + [T("The bank now lends up to %s, and bigger buyers know your name.") % cash(main.farm.loan_max())] + ([T("The land down the road is for sale now. You could build your own meat factory there.")] if s.grade == D.PLANT_FROM and not s.plant.own else []) + ([T("You can found a pig company now, with six-storey buildings and sites in eight regions. Open Company.")] if s.grade == D.CO_FROM and not s.co.own else []) + [next], [[T("Keep farming"), func(): pass]])
+	_dialog(g.done, [T("A farm worth %s, %d pigs sold and a good name of %d%%.") % [cash(main.farm.worth()), s.stats.sold, int(s.rep)]] + ([T("The county gives you %s towards the next step.") % cash(g.gift)] if g.gift else []) + [T("The bank now lends up to %s, and bigger buyers know your name.") % cash(main.farm.loan_max())] + ([T("The land down the road is for sale now. You could build your own meat factory there.")] if s.grade == D.PLANT_FROM and not s.plant.own else []) + ([T("You can found a pig company now, with six-storey buildings and sites in eight regions. Open Company.")] if s.grade == D.CO_FROM and not s.co.own else []) + [next], [[T("Keep farming"), func(): pass]])
 func title(saved: bool) -> void:
 	_clear(); _over.mouse_filter = Control.MOUSE_FILTER_STOP; if _pick == "": _pick = "meishan"
 	main.preview(_kind)
