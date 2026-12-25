@@ -4,10 +4,11 @@ extends SceneTree
 ## Players, all of them without autopilot unless it says so:
 ##   poor:    buys whatever it can afford at once, never borrows, never signs a contract. Most new players start like this.
 ##   average: follows the farm plan and keeps some money back, borrows when the money gets tight, signs contracts it can fill.
+##   card:    does what the card at the left of the screen says, whatever it is. It shows how good that advice is.
 ##   rich:    starts with three times the money, on full autopilot, and spends what is left on whatever is still for sale.
 ## MODE=modern plays the modern farm. Every five seconds it asks: which steps forward could I take right now?
 const D = preload("res://scripts/data.gd")
-const Farm = preload("res://scripts/farm.gd")
+const Farm = preload("res://scripts/choices.gd")
 const SMALL := ["sell", "father", "contract", "visitor", "rival"]      # answers and chores: something to do, but the farm does not grow by it
 var f
 var _room_ok := {}
@@ -25,6 +26,7 @@ func _init() -> void:
 			"poor": _poor(breed)
 			"average": _average(breed)
 			"rich": _rich()
+			"card": _card(breed)
 		if sec % 5: continue
 		looks += 1; var c := choices(); var why: String = "" if c.can else c.why
 		if why: idle += 1; cell += 1; none[why] = none.get(why, 0) + 1
@@ -58,7 +60,7 @@ func choices() -> Dictionary:
 		match q.kind:
 			"room": why = "money" if s.money < q.cost else "" if _spot(q.arg[0], Vector2i(q.arg[1][0], q.arg[1][1])) else "land"
 			"tech": why = "waiting" if s.research else "money" if s.money < q.cost else "" if not f.rooms_of("office").is_empty() else "office"
-			"plant": why = "goal" if s.grade < D.PLANT_FROM else "money" if s.money < q.cost else ""
+			"plant": why = "goal" if not f.plot_open() else "money" if s.money < q.cost else ""
 			"hall": why = "goal" if not s.plant.open else "money" if s.money < q.cost else ""
 			"group", "pigs": why = "money" if s.money < q.cost else ""
 			"mothers", "sow": why = "money" if s.money < q.cost else "land" if q.kind == "mothers" and f.rooms_of("breed").all(func(r): return f.space(r) < 4) else ""
@@ -82,7 +84,7 @@ func choices() -> Dictionary:
 	# The factory and the company
 	if s.plant.open:
 		for k in D.HALL_ORDER: if f.hall(k) < f.hall_max(k): add.call("hall:" + k, "money" if s.money < D.HALLS[k].cost[f.hall(k)] else "")
-	if not s.co.own: add.call("company", "goal" if s.grade < D.CO_FROM else "money" if s.money < D.HQ[0].cost else "")
+	if not s.co.own: add.call("company", "goal" if not f.firm_open() else "money" if s.money < D.HQ[0].cost else "")
 	elif f.co_options().any(func(q): return q.cost <= s.money): can.append("company step")
 	else: stop.money = stop.get("money", []) + ["company step"]
 	if f.has_method("more_choices"): for q in f.more_choices(): add.call(q[0], q[1])
@@ -105,6 +107,7 @@ func _average(b: String) -> void:
 	var s = f.s; _sell_ready(); _mate(f.best_father(b))
 	if f.tight() and s.loan <= 0.0: f.borrow(f.loan_need())
 	for i in range(s.offers.size() - 1, -1, -1): if f.deal_forecast(s.offers[i]) >= s.offers[i].want: f.sign_deal(i)
+	if (s.money < 1500.0 or f.call_now()) and f.play_free(): return
 	var keep: float = f.reserve() * 0.5; var list: Array = f.plan_steps()
 	for i in list.size():
 		if list[i].done: continue
@@ -113,6 +116,9 @@ func _average(b: String) -> void:
 	for r in f.rooms_of("finish"): if not f._booked(r) and f.clean(r) and s.money > keep + 5000.0 and f.buy_group(b, r.id) == "": return
 	for r in f.rooms_of("grow"): if f.space(r) >= 4 and s.money > keep + 600.0 and f.buy_pigs(b, false, mini(8, f.space_for(r, b)), r.id) == "": return
 	_after(keep)
+func _card(b: String) -> void:
+	_sell_ready(); _mate(b); if f.call_now(): f._auto_call()
+	for m in f.moves(): if m.id != "ring" and m.no == "": if m.can: f.do_move(m) if not f.move_needs_menu(m) else f._auto_permits(); return
 func _rich() -> void: _after(f.reserve() * 1.5)
 ## The plan is done or stuck: whatever else is for sale.
 func _after(keep: float) -> void:

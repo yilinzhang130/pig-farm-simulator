@@ -32,11 +32,11 @@ func _tab_body(farm, f: Dictionary) -> void:
 func _plant_key() -> String:
 	if typing(): return _last
 	var farm = main.farm; var f: Dictionary = farm.s.plant; var a: Dictionary = farm.plant_advice() if f.open and _ptab == "now" else {"text": "", "fix": ""}
-	return "%s %s %s %s %s" % [_ptab, f.own, f.open, f.check > 0.0, f.shut > 0.0] + "%s %s %s %s %s %s %s %s %s" % [f.halls, f.route, f.use, f.rule, f.ask, f.ads, f.label, f.toll, f.pace] + "%s %s %s" % [a.fix if a.text else "", farm.s.auto.plant, farm.s.grade] + ("" if f.open else str(f.crew))
+	return "%s %s %s %s %s" % [_ptab, f.own, f.open, f.check > 0.0, f.shut > 0.0] + "%s %s %s %s %s %s %s %s %s" % [f.halls, f.route, f.use, f.rule, f.ask, f.ads, f.label, f.toll, f.pace] + "%s %s %s" % [a.fix if a.text else "", farm.s.auto.plant, farm.plot_open()] + ("" if f.open else str(f.crew))
 ## Before it opens: what is still missing, one click each, or everything at once.
 func _opening(farm, f: Dictionary) -> void:
 	say(T("Sell meat instead of live pigs. A pig brings more as fresh cuts, and more again as your own sausage, bacon and aged ham."), INK, 15)
-	if farm.s.grade < D.PLANT_FROM: var c := card(WARM); var v := col(4); c.add_child(v); v.add_child(text(T("Not yet"), 17, INK, true)); v.add_child(text(T("Reach your first goal: %s. Then the land down the road is yours to buy.") % farm.low(farm.goals()[0].name), 14, INK, false, true)); add(c); return
+	if not farm.plot_open(): var c := card(WARM); var v := col(4); c.add_child(v); v.add_child(text(T("Not yet"), 17, INK, true)); v.add_child(text(farm.why_not_plot() + T(". Then the land down the road is yours to buy."), 14, INK, false, true)); v.add_child(button(T("Show the permits"), func(): call("open_grow", "permits"), "green", 14)); add(c); return
 	if f.check > 0.0: var c := card(PALE_BLUE); var v := col(4); c.add_child(v); v.add_child(text(T("The inspector is walking through"), 17, INK, true, true)); var l := text("", 14, INK); v.add_child(l); _live.append(func(): l.text = T("The licence is ready in %s") % clock(maxf(0.0, f.check))); add(c); return
 	var c := card(LEAF); var v := col(6); c.add_child(v); v.add_child(text(T("Open it in one go"), 18, INK, true)); v.add_child(text(T("Land, four buildings, a crew of %d and the licence.") % farm.start_crew(), 14, DIM, false, true))
 	var all := button("", func(): if ok(farm.start_plant(), "build"): _go(true), "green", 16); v.add_child(all); _live.append(func(): var n: int = farm.plant_start_cost(); all.text = T("Do it all, %s") % cash(n); all.disabled = farm.s.money < n); add(c)

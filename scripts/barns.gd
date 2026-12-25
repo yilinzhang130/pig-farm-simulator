@@ -428,7 +428,7 @@ func _tick_care(dt: float) -> void:
 	var n := 0
 	for id in _barns:
 		var r = room(id); var c := count_in(id); if c == 0: continue
-		n += c; r.germs = minf(1.0 if r.kind != "breed" else maxf(0.35, r.germs), r.germs + D.GERMS.grow * dt * (1.6 if r.crowd > 1.1 else 1.0))
+		n += c; r.germs = minf(1.0 if r.kind != "breed" else maxf(0.35, r.germs), r.germs + D.GERMS.grow * dt * (1.6 if r.crowd > 1.1 else 1.0) * (0.7 if r.level > 1 else 1.0))
 	if has_ai(): s.ai.seen += n * dt / 240.0
 	_look_t -= dt; if _look_t <= 0.0: _look_t = 0.5; _detect(0.5)
 	_group_t -= dt; if _group_t <= 0.0: _group_t = 1.0; _tick_groups()
@@ -472,7 +472,7 @@ func _work_more(w, r, p, dt: float, speed: float) -> bool:
 		"wash":
 			if r.germs < D.GERMS.dirty or _booked(r): return true
 			w.carry = "hose"; var pts := lap(r, maxi(3, maxi(r.w, r.h) - 1))
-			if _go(w, pts[j.at], dt, speed * 0.8) and _wait(w, dt, r.w * r.h * D.GERMS.wash / pts.size() / w.clean):
+			if _go(w, pts[j.at], dt, speed * 0.8) and _wait(w, dt, r.w * r.h * D.GERMS.wash * (0.5 if r.level > 1 else 1.0) / pts.size() / w.clean):
 				j.at += 1; if j.at >= pts.size(): _washed(r); _done("wash"); _learn(w, "clean"); _say("washed", {"room": r.id, "name": room_name(r)}); return true
 		"round":
 			w.carry = "board"; var pts := lap(r, 3)

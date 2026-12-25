@@ -15,6 +15,7 @@ Start with one pig barn. End with six-storey pig buildings, your own meat factor
 - **A modern AI farm.** Microphones that hear coughs, cameras that weigh pigs, inspection robots and a control room.
 - **Your own meat factory.** Fresh cuts, sausage, bacon, and hams that gain value as they age.
 - **A pig company.** Six-storey buildings, sites in eight regions, managers and contract farmers.
+- **Always a next step.** Rent or buy more land, grow your own feed, raise pigs for other companies, and collect four permits in any order. The telephone rings every few minutes.
 - **Six rivals.** They compete for your orders, your land and your people. Fight them, befriend them or buy them.
 - **Autopilot.** Hand over one part of the farm, or all of it, and watch.
 

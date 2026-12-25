@@ -29,7 +29,7 @@ static func barn(farm, r) -> Node3D:
 		var pad := M.mat(Color("a8612e"), 0.8); for i in int(w / 1.6): var x: float = r.x + (i + 0.5) * w / int(w / 1.6); M.part(n, M.box(1.15, 0.018, 0.75), Vector3(x, 0.046, r.y + 0.62), pad); _lamp(n, Vector3(x, 1.02, r.y + 0.62), steel)
 	if r.kind == "breed":
 		var bays := maxi(2, int(w / 2.0)); for i in range(1, bays): var x: float = r.x + i * w / bays; for z in [r.y + 0.70, r.y + h - 0.70]: for y in [0.25, 0.50, 0.75]: M.pipe(n, Vector3(x, y, z - 0.60), Vector3(x, y, z + 0.60), 0.018, steel)
-	_smart(n, farm, r, steel, dark)
+	_smart(n, farm, r, steel, dark); _better(n, r, steel)
 	_merge(n)
 	# Dirt that builds up until the barn is washed
 	var soil := MeshInstance3D.new(); soil.name = "Soil"; var pm := PlaneMesh.new(); pm.size = Vector2(w - 0.2, h - 0.2); soil.mesh = pm; soil.position = c + Vector3(0, 0.043, 0); soil.material_override = _soil(); soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; soil.transparency = 1.0; n.add_child(soil)
@@ -37,7 +37,18 @@ static func barn(farm, r) -> Node3D:
 static func _soil() -> Material:
 	if not _bits.has("soil"): var m := StandardMaterial3D.new(); m.albedo_texture = Look.tex("soil_a"); m.albedo_color = Color(0.62, 0.50, 0.38, 0.86); m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * 0.6; m.roughness = 0.55; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _bits.soil = m
 	return _bits.soil
+## A barn that was made better: air chimneys over the back wall, then solar panels, and a strip of soft light for the smart one.
+static func _better(n: Node3D, r, steel: Material) -> void:
+	if r.level < 2: return
+	var w := float(r.w); var white := Look.clean(Color("eef0ee")); var cap := Look.clean(BAND[r.kind]); var many := maxi(2, int(w / 3.0))
+	for i in many: var at := Vector3(r.x + (i + 0.5) * w / many + 0.62, TOP + 0.36, r.y + 0.10); M.part(n, M.tube(0.17, 0.17, 0.72, 20), at, white); M.part(n, M.tube(0.27, 0.10, 0.16, 20), at + Vector3(0, 0.44, 0), cap)
+	if r.level < 3: return
+	var glass := M.mat(Color("1d3557"), 0.18); var line := M.mat(Color("8fb6d6"), 0.4)
+	for i in int(w / 1.25):
+		var at := Vector3(r.x + (i + 0.5) * w / int(w / 1.25), TOP + 0.24, r.y + 0.62); M.part(n, M.box(1.12, 0.04, 0.82), at, glass, Vector3(0.42, 0, 0)); M.part(n, M.box(1.13, 0.045, 0.02), at, line, Vector3(0.42, 0, 0)); M.part(n, M.box(0.02, 0.045, 0.83), at, line, Vector3(0.42, 0, 0))
+	M.part(n, M.box(w - 0.3, 0.035, 0.03), Vector3(r.x + w / 2.0, 1.30, r.y + 0.15), M.mat(Color("7fe0c8"), 0.3, 1.8))
 static func _floor(r) -> Material:
+	if r.level > 1 and r.kind in ["finish", "breed"]: return Look.clean(Color("b9c1bd") if r.level == 2 else Color("a9b9bb"), {"keep": 0.0, "cover": 0.0, "ribs": Vector3(58, 0, 0) if r.w >= r.h else Vector3(0, 0, 58), "grime": 0.05})
 	match r.kind:
 		"nursery": return Look.clean(Color("aeb9b8"), {"keep": 0.0, "cover": 0.0, "ribs": Vector3(62, 0, 0), "grime": 0.0})
 		"farrow": return Look.surf("concrete", Color("c6c4bd"), {"per": 2.6, "keep": 0.0, "cover": 0.0})
@@ -71,8 +82,8 @@ static func _blades() -> Mesh:
 		st.append_from(M.tube(0.05, 0.05, 0.05, 14), 0, Transform3D(Basis(Vector3(1, 0, 0), PI / 2), Vector3.ZERO)); _bits.blades = st.commit()
 	return _bits.blades
 static func _name(n: Node3D, farm, r) -> void:
-	var l := Label3D.new(); l.name = "Sign"; l.text = farm.room_name(r); l.font_size = 72; l.font = font; l.pixel_size = 0.0036; l.modulate = Color("f4f5f2"); l.outline_modulate = Color(0, 0, 0, 0.0); l.outline_size = 0; l.position = Vector3(r.x + r.w / 2.0, 2.0, r.y + 0.09); l.shaded = false; l.double_sided = false; n.add_child(l)
-	M.part(n, M.box(minf(r.w - 0.4, 3.3), 0.36, 0.05), Vector3(r.x + r.w / 2.0, 2.0, r.y + 0.05), Look.clean(BAND[r.kind]))
+	var up := 0.42 if r.level > 2 and r.kind in D.BARN else 0.0; var l := Label3D.new(); l.name = "Sign"; l.text = farm.room_name(r); l.font_size = 72; l.font = font; l.pixel_size = 0.0036; l.modulate = Color("f4f5f2"); l.outline_modulate = Color(0, 0, 0, 0.0); l.outline_size = 0; l.position = Vector3(r.x + r.w / 2.0, 2.0 + up, r.y + 0.09); l.shaded = false; l.double_sided = false; n.add_child(l)
+	M.part(n, M.box(minf(r.w - 0.4, 3.3), 0.36, 0.05), Vector3(r.x + r.w / 2.0, 2.0 + up, r.y + 0.05), Look.clean(BAND[r.kind]))
 ## Steel hopper feeders in a row, filled from a pipe overhead.
 static func _feeders(n: Node3D, farm, r, steel: Material) -> void:
 	var list: Array = farm.feeders(r); var long: bool = r.w >= r.h; var turn := Vector3.ZERO if long else Vector3(0, PI / 2, 0); var red := M.mat(Color("a8392e"), 0.55); var small: bool = r.kind == "nursery"; var k := 0.78 if small else 1.0; var rows := {}
@@ -149,13 +160,13 @@ static func guard(kind: String) -> Node3D:
 			var l := Label3D.new(); l.text = T("Showers"); l.font_size = 64; l.font = font; l.pixel_size = 0.003; l.modulate = Color("f4f5f2"); l.outline_size = 0; l.position = c + Vector3(0, 1.36, 0.785); n.add_child(l); _merge(n); var st: GPUParticles3D = load("res://scripts/hyglook.gd").steam(0.25); st.position = c + Vector3(-0.5, 2.0, 0); n.add_child(st); return n
 	_merge(n); return n
 ## Galvanised posts and mesh round a modern yard, in place of the wooden rails.
-static func fence(n: Node3D, net: Material) -> void:
+static func fence(n: Node3D, net: Material, runs: Array) -> void:
 	var steel := Look.galv(); var run := func(a: Vector3, b: Vector3) -> void:
 		var d := b - a; var k := maxi(1, roundi(d.length() / 2.0)); for i in k + 1: M.part(n, M.tube(0.030, 0.030, 1.05, 8), a + d * i / k + Vector3(0, 0.52, 0), steel)
 		for y in [0.08, 1.0]: M.pipe(n, a + Vector3(0, y, 0), b + Vector3(0, y, 0), 0.012, steel)
-	for q in [[Vector3(-0.35, 0, -0.35), Vector3(D.W + 0.35, 0, -0.35)], [Vector3(-0.35, 0, -0.35), Vector3(-0.35, 0, D.H)], [Vector3(D.W + 0.35, 0, -0.35), Vector3(D.W + 0.35, 0, D.H)]]: run.call(q[0], q[1])
+	for q in runs: run.call(q[0], q[1])
 	_merge(n)
-	for q in [[Vector3(-0.35, 0, -0.35), Vector3(D.W + 0.35, 0, -0.35)], [Vector3(-0.35, 0, -0.35), Vector3(-0.35, 0, D.H)], [Vector3(D.W + 0.35, 0, -0.35), Vector3(D.W + 0.35, 0, D.H)]]:
+	for q in runs:
 		var d: Vector3 = q[1] - q[0]; var m := M.part(n, M.box(d.length(), 0.92, 0.004), (q[0] + q[1]) / 2.0 + Vector3(0, 0.54, 0), net, Vector3(0, atan2(-d.z, d.x), 0)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_instance_shader_parameter("long", d.length())
 ## A desk of screens and a server rack for the control room.
 static func control(farm, r, n: Node3D) -> void:

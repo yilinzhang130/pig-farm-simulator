@@ -7,14 +7,15 @@ const Look = preload("res://scripts/look.gd")
 
 static func build(root: Node3D) -> void:
 	# The scenery is built again when the language changes, so nothing may point at the old one.
-	for l in [_land, _leaf, _cabbages, _burst, _yards]: l.clear()
+	for l in [_land, _leaf, _cabbages, _burst, _yards, _west, _gaps]: l.clear()
+	_wild.clear(); _own.clear(); _root = root; owned = {}
 	_fall.clear(); _party.clear(); _light(root)
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(260, 220); g.mesh = pm; g.position = Vector3(D.W / 2.0, -0.06, 10); g.material_override = _ground(); root.add_child(g)
 	# The farm yard, the lane and its verges
 	M.part(root, M.box(D.W + 0.6, 0.06, D.H + 0.3), Vector3(D.W / 2.0, -0.035, D.H / 2.0 - 0.1), _yard())
 	M.part(root, M.box(200, 0.05, D.LANE - 0.5), Vector3(D.W / 2.0, -0.02, D.H + D.LANE / 2.0), _lane())
 	for z in [D.H + 0.13, D.H + D.LANE - 0.13]: M.part(root, M.box(200, 0.075, 0.16), Vector3(D.W / 2.0, 0.0, z), Look.surf("concrete", Color("c4c0b6"), {"per": 2.0, "keep": 0.0, "grime": 0.5}))
-	var old := Node3D.new(); root.add_child(old); _fence(old); var steel := Node3D.new(); root.add_child(steel); BarnLook.fence(steel, net_mat()); steel.visible = false; _yards = [old, steel]; _house(root); _terraces(root); _plants(root); _patch(root); _festivals(root); _sky(root)
+	var old := Node3D.new(); root.add_child(old); _fence(old); var steel := Node3D.new(); root.add_child(steel); _steel_fence(steel); steel.visible = false; _yards = [old, steel]; _house(root); _terraces(root); _plants(root); _patch(root); _festivals(root); _sky(root)
 
 # ---------------------------------------------------------------- the year on the land
 static var _sun: DirectionalLight3D
@@ -42,6 +43,9 @@ const LOOKS := [
 	[342.0, Color(0.32, 0.35, 0.19), Color(0.47, 0.46, 0.27), Color("6b5f49"), Color("776b55"), Color(0.45, 0.40, 0.25), 0.3],
 	[360.0, Color(0.27, 0.36, 0.14), Color(0.42, 0.48, 0.20), Color("d9a3ae"), Color("e8c6cc"), Color(0.45, 0.42, 0.26), 0.0]]
 static func live(farm, dt: float, focus: Vector3) -> Array:
+	if Engine.get_process_frames() % 12 == 0:
+		if _own.is_empty() or _own.keys().any(func(k): return _own[k].get_meta("sig") != LandLook.sig(farm, k)): land(farm)
+		for k in _own: LandLook.live(farm, _own[k])
 	var made := []; var d: float = farm.yday(); var k: String = farm.s.weather.kind; var a = LOOKS[0]; var b = LOOKS[1]
 	for i in range(1, LOOKS.size()):
 		if d <= LOOKS[i][0]: a = LOOKS[i - 1]; b = LOOKS[i]; break
@@ -167,7 +171,30 @@ float sw=smoothstep(0.0,.5,snow*1.15-a*.4-q.w*.2)*step(.01,snow)*mix(1.0,.35,smo
 	_give(m, {"st": "road_a", "sn": "road_n", "gt": "soil_a", "gn": "soil_n"}); m.set_shader_parameter("at", Vector2(D.H + D.LANE / 2.0, D.LANE / 2.0 - 0.25)); return m
 ## The company's sites are much larger than the farm, so shadows and clear air have to reach further there.
 static func far_view(on: bool) -> void: reach = 90.0 if on else 0.0; _sun.directional_shadow_max_distance = 190.0 if on else 85.0
-static func grid(on: bool) -> void: M._mats["yard"].set_shader_parameter("grid", 1.0 if on else 0.0)
+static func grid(on: bool) -> void:
+	M._mats["yard"].set_shader_parameter("grid", 1.0 if on else 0.0); for k in _own: var g = _own[k].get_node_or_null("Grid"); if g: g.visible = on
+
+## Land that comes and goes: the wild plants on it, the fence on that side, the gap in the hedge, and what you put in their place.
+const LandLook = preload("res://scripts/landlook.gd")
+static var _root: Node3D
+static var _wild := {}             # what grows on a piece of land as long as it is not yours
+static var _own := {}              # and what stands there once it is
+static var _west: Array = []       # the fences between the yard and the west meadow
+static var _gaps: Array = []       # the part of the hedge where the track to the south field goes
+static var owned := {}
+static var rows: Array = []        # where the plants stand on your part of the terraces
+static func land(farm) -> void:
+	owned = farm.s.land; for k in _own: _own[k].queue_free()
+	_own.clear()
+	for k in D.GROUND_ORDER: if _wild.has(k): _wild[k].visible = not owned.has(k)
+	for k in D.GROUND_ORDER: var n: Node3D = LandLook.ground(farm, k); _root.add_child(n); _own[k] = n
+	_hide_ways()
+static func _hide_ways() -> void:
+	for l in [[_west, "meadow"], [_gaps, "south"]]:
+		for n in l[0]: if is_instance_valid(n): n.visible = not owned.has(l[1])
+static func _steel_fence(n: Node3D) -> void:
+	var w := Node3D.new(); BarnLook.fence(n, net_mat(), [[Vector3(-0.35, 0, -0.35), Vector3(D.W + 0.35, 0, -0.35)], [Vector3(-0.35, 0, 14.15), Vector3(-0.35, 0, D.H)], [Vector3(D.W + 0.35, 0, -0.35), Vector3(D.W + 0.35, 0, D.H)]])
+	BarnLook.fence(w, net_mat(), [[Vector3(-0.35, 0, -0.35), Vector3(-0.35, 0, 14.15)]]); n.add_child(w); _west.append(w)
 
 ## A modern farm has a concrete yard and a steel fence. A village farm has earth and wooden rails.
 static var _yards: Array = []
@@ -176,10 +203,11 @@ static func _fence(root: Node3D) -> void:
 	var c := Look.wood(Color("a8957f")); var pts := []; var r := RandomNumberGenerator.new(); r.seed = 8
 	for x in range(0, D.W + 1, 2): pts.append(Vector3(x, 0, -0.35))
 	for z in range(0, D.H + 1, 2): pts.append(Vector3(-0.35, 0, z)); pts.append(Vector3(D.W + 0.35, 0, z))
-	for p in pts: M.part(root, M.tube(0.062, 0.055, 0.95, 9), p + Vector3(0, 0.44, 0), c, Vector3(r.randf_range(-0.04, 0.04), r.randf() * 3.0, r.randf_range(-0.04, 0.04)))
+	var west := Node3D.new(); root.add_child(west); _west.append(west)
+	for p in pts: M.part(west if p.x < 0.0 and p.z > 0.0 and p.z < 14.0 else root, M.tube(0.062, 0.055, 0.95, 9), p + Vector3(0, 0.44, 0), c, Vector3(r.randf_range(-0.04, 0.04), r.randf() * 3.0, r.randf_range(-0.04, 0.04)))
 	for y in [0.32, 0.55, 0.78]:
 		for x in D.W / 2: M.part(root, M.box(2.06, 0.085, 0.028), Vector3(x * 2 + 1, y + r.randf_range(-0.015, 0.015), -0.29), c, Vector3(0, 0, r.randf_range(-0.012, 0.012)))
-		for x in [-0.29, D.W + 0.29]: for z in D.H / 2: M.part(root, M.box(0.028, 0.085, 2.06), Vector3(x, y + r.randf_range(-0.015, 0.015), z * 2 + 1), c, Vector3(r.randf_range(-0.012, 0.012), 0, 0))
+		for x in [-0.29, D.W + 0.29]: for z in D.H / 2: M.part(west if x < 0.0 and z < 7 else root, M.box(0.028, 0.085, 2.06), Vector3(x, y + r.randf_range(-0.015, 0.015), z * 2 + 1), c, Vector3(r.randf_range(-0.012, 0.012), 0, 0))
 
 ## Things bought once for the whole farm: the lorry wash, the wire fence and the hedge.
 static func guard(kind: String) -> Node3D:
@@ -198,19 +226,19 @@ static func guard(kind: String) -> Node3D:
 			var q := QuadMesh.new(); q.size = Vector2(0.010, 0.085); var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.90, 0.95, 0.98, 0.34); dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; q.material = dm; p.draw_pass_1 = q; root.add_child(p)
 		"fence":
 			# Posts and netting just outside the wooden rails, and along the lane where it opens to the fields
-			var net := net_mat(); var run := func(from: Vector3, to: Vector3) -> void:
+			var net := net_mat(); var run := func(from: Vector3, to: Vector3, into: Node3D) -> void:
 				var d := to - from; var n := maxi(1, roundi(d.length() / 2.0)); var turn := atan2(-d.z, d.x)
-				for i in n + 1: M.part(root, M.tube(0.026, 0.026, 1.35, 8), from + d * i / n + Vector3(0, 0.66, 0), steel)
-				var m := M.part(root, M.box(d.length(), 1.12, 0.004), (from + to) / 2.0 + Vector3(0, 0.70, 0), net, Vector3(0, turn, 0)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_instance_shader_parameter("long", d.length())
-				for y in [0.14, 1.26]: M.pipe(root, from + Vector3(0, y, 0), to + Vector3(0, y, 0), 0.007, steel)
-			run.call(Vector3(-0.62, 0, -0.62), Vector3(D.W + 0.62, 0, -0.62)); run.call(Vector3(D.W + 0.62, 0, -0.62), Vector3(D.W + 0.62, 0, D.H + 0.2)); run.call(Vector3(-0.62, 0, -0.62), Vector3(-0.62, 0, 13.6)); run.call(Vector3(-0.6, 0, D.PATCH.position.y - 0.35), Vector3(D.W + 0.6, 0, D.PATCH.position.y - 0.35))
+				for i in n + 1: M.part(into, M.tube(0.026, 0.026, 1.35, 8), from + d * i / n + Vector3(0, 0.66, 0), steel)
+				var m := M.part(into, M.box(d.length(), 1.12, 0.004), (from + to) / 2.0 + Vector3(0, 0.70, 0), net, Vector3(0, turn, 0)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_instance_shader_parameter("long", d.length())
+				for y in [0.14, 1.26]: M.pipe(into, from + Vector3(0, y, 0), to + Vector3(0, y, 0), 0.007, steel)
+			run.call(Vector3(-0.62, 0, -0.62), Vector3(D.W + 0.62, 0, -0.62), root); run.call(Vector3(D.W + 0.62, 0, -0.62), Vector3(D.W + 0.62, 0, D.H + 0.2), root); var west := Node3D.new(); root.add_child(west); _west.append(west); run.call(Vector3(-0.62, 0, -0.62), Vector3(-0.62, 0, 13.6), west); run.call(Vector3(-0.6, 0, D.PATCH.position.y - 0.35), Vector3(D.W + 0.6, 0, D.PATCH.position.y - 0.35), root)
 		"hedge":
-			var r := RandomNumberGenerator.new(); r.seed = 12; var list := []; var z := D.PATCH.end.y + 0.95
+			var r := RandomNumberGenerator.new(); r.seed = 12; var list := []; var gap := []; var z := D.PATCH.end.y + 0.95
 			for i in 5200:
 				var x := r.randf_range(-3.0, D.W + 3.0); var a := r.randf() * PI; var u := pow(r.randf(), 0.35); var off := Vector3(0, sin(a) * 0.62 * u, cos(a) * 0.46 * u); var at := Vector3(x, 0.66 + off.y * (1.0 + 0.10 * sin(x * 1.7)), z + off.z + sin(x * 0.6) * 0.06); if r.randf() < 0.45: at.y = r.randf_range(0.08, 0.75)
-				var out := Vector3(r.randf_range(-0.3, 0.3), sin(a), cos(a)); list.append([Transform3D(Basis.from_euler(Vector3(r.randf_range(-1.4, 0.2), r.randf() * TAU, r.randf() * TAU)).scaled(Vector3.ONE * r.randf_range(0.19, 0.33)), at), Color(out.x, out.y, out.z, r.randf())])
-			_sprays(root, list, _foliage("leaf", Color("41622f"))); for i in 30: M.part(root, M.tube(0.02, 0.035, 0.7, 7), Vector3(-2.4 + i * 1.2, 0.32, z), Look.surf("bark", Color.WHITE, {"per": 1.1, "bump": 1.2}))
-	return root
+				var out := Vector3(r.randf_range(-0.3, 0.3), sin(a), cos(a)); (gap if x > 18.6 and x < 22.4 else list).append([Transform3D(Basis.from_euler(Vector3(r.randf_range(-1.4, 0.2), r.randf() * TAU, r.randf() * TAU)).scaled(Vector3.ONE * r.randf_range(0.19, 0.33)), at), Color(out.x, out.y, out.z, r.randf())])
+			var leaf := _foliage("leaf", Color("41622f")); var way := Node3D.new(); root.add_child(way); _gaps.append(way); _sprays(root, list, leaf); _sprays(way, gap, leaf); for i in 30: if absf(-2.4 + i * 1.2 - 20.5) > 1.9: M.part(root, M.tube(0.02, 0.035, 0.7, 7), Vector3(-2.4 + i * 1.2, 0.32, z), Look.surf("bark", Color.WHITE, {"per": 1.1, "bump": 1.2}))
+	_hide_ways(); return root
 static func mat_nozzle() -> Material: return M.mat(Color("b0862f"), 0.35)
 static func net_mat() -> ShaderMaterial:
 	return _shader("shader_type spatial;render_mode cull_disabled;instance uniform float long=1.0;varying vec3 P;void vertex(){P=VERTEX;}void fragment(){vec2 g=vec2(P.x+P.y,P.x-P.y)/.13;vec2 f=abs(fract(g)-.5);vec2 w=fwidth(g);float l=max(smoothstep(.5-.055-w.x,.5-.03,f.x),smoothstep(.5-.055-w.y,.5-.03,f.y));float far=clamp(max(w.x,w.y)*1.6,0.0,1.0);ALBEDO=vec3(.50,.53,.53);METALLIC=.4;ROUGHNESS=.5;ALPHA=mix(l*.95,.20,far);}")
@@ -255,7 +283,7 @@ static func _house(root: Node3D) -> void:
 	var rp := Vector3(D.TRUCK_STOP.x + 1.9, 0.14, D.TRUCK_STOP.y - 1.05); M.part(root, M.box(1.3, 0.07, 1.6), rp, Look.wood(), Vector3(0.16, 0, 0)); for i in 6: M.part(root, M.box(1.24, 0.03, 0.05), rp + Vector3(0, 0.05 - (i - 2.5) * 0.04, (i - 2.5) * 0.25), Look.wood(Color("9c8468")), Vector3(0.16, 0, 0)); 
 	for x in [-0.62, 0.62]: M.pipe(root, rp + Vector3(x, 0.55, 0.75), rp + Vector3(x, 0.80, -0.75), 0.018, Look.steel()); for z in [-0.72, 0.0, 0.72]: M.pipe(root, rp + Vector3(x, -0.12, z), rp + Vector3(x, 0.67 - z * 0.165, z), 0.018, Look.steel())
 	# Neighbours down the lane
-	for q in [[Vector3(-22, 0, 9), 0.4], [Vector3(-27, 0, 20), -0.2], [Vector3(80, 0, 6), -0.5], [Vector3(85, 0, 15), 0.2], [Vector3(12, 0, 33), 3.1], [Vector3(27, 0, 35), 3.3]]:
+	for q in [[Vector3(-28, 0, 7), 0.4], [Vector3(-27, 0, 20), -0.2], [Vector3(80, 0, 6), -0.5], [Vector3(85, 0, 15), 0.2], [Vector3(-9, 0, 34), 2.9], [Vector3(38, 0, 36), 3.3]]:
 		var h := Node3D.new(); h.position = q[0]; h.rotation.y = q[1]; root.add_child(h); _cottage(h, 5.0, 3.4, 2.2, 1.2, [Color("d6cdbb"), Color("cfc9be"), Color("d9cfb6")][int(absf(q[0].x)) % 3], false)
 
 static func _terraces(root: Node3D) -> void:
@@ -263,7 +291,7 @@ static func _terraces(root: Node3D) -> void:
 void fragment(){vec2 p=wp.xz;float t=TIME*.35;vec2 w=vec2(n(p*4.0+t)-n(p*4.0+vec2(.3,0)+t),n(p*4.0-t)-n(p*4.0+vec2(0,.3)-t))*.10;float a=n(p*.6);vec3 c=mix(vec3(.075,.095,.095),vec3(.13,.155,.155),a*.7+n(p*.17)*.3);float dry=smoothstep(.85,1.0,cover);c=mix(c,rice*.62,dry*.92);float ice=smoothstep(.2,.8,snow);c=mix(c,vec3(.62,.68,.74),ice*.8);ALBEDO=c;ROUGHNESS=mix(.06,.85,max(dry,ice*.8));SPECULAR=.55;NORMAL=normalize((VIEW_MATRIX*vec4(normalize(vec3(w.x,1.0,w.y)),0.0)).xyz);}")
 	var bank := _textured("void fragment(){" + FIELD + "vec3 nn=normalize(transpose(mat3(VIEW_MATRIX))*NORMAL);float side=smoothstep(.85,.45,nn.y);vec2 u=vec2(wp.x,wp.y*1.4)/2.0;vec3 sd=texture(st,u).rgb;sd=mix(vec3(dot(sd,vec3(.3,.6,.1))),sd,.6)*.62;float k=side*smoothstep(.25,.6,mid+sq.w*.4);vec3 c=mix(grass,sd,k*.75);float sw=smoothstep(0.0,.45,snow*1.2-b*.3)*step(.01,snow)*smoothstep(.2,.7,nn.y);ALBEDO=mix(c*(1.0-.25*wet),vec3(.80,.84,.90),sw*.95);ROUGHNESS=.95;SPECULAR=.25;NORMAL=normalize((VIEW_MATRIX*vec4(normalize(nn+vec3(gq.x,0.0,gq.y)*.8),0.0)).xyz);}")
 	(bank.shader as Shader).code = (bank.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;render_mode cull_disabled;")
-	var r := RandomNumberGenerator.new(); r.seed = 21; var spots := [[], [], [], [], [], []]
+	var r := RandomNumberGenerator.new(); r.seed = 21; var spots := [[], [], [], [], [], []]; rows = []
 	for i in 6:
 		var curve := []
 		for k in 95: var x := -34.0 + k * 1.4; curve.append(Vector2(x, -5.5 - i * 3.6 - sin(x * 0.09 + i * 0.7) * 1.8 - sin(x * 0.31 + i * 2.0) * 0.28))
@@ -278,10 +306,13 @@ void fragment(){vec2 p=wp.xz;float t=TIME*.35;vec2 w=vec2(n(p*4.0+t)-n(p*4.0+vec
 		st.generate_normals(); wt.generate_normals(); M.part(root, st.commit(), Vector3.ZERO, bank); M.part(root, wt.commit(), Vector3.ZERO, water)
 	# Rice, planted in rows, growing through the year
 	var gm := _blades("float up=smoothstep(.0,.35,cover)*mix(.45,1.15,cover);VERTEX*=vec3(mix(.6,1.7,cover),up,mix(.6,1.7,cover));", "rice"); var clump := _tuft(7, 0.40, 0.17, 4)
-	for row in spots:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = clump; mm.instance_count = row.size()
+	var fall := Node3D.new(); root.add_child(fall); _wild.terrace = fall; var parts := []
+	for row in spots: parts.append([row.filter(func(p): return p.x <= 0.0 or p.x >= D.W), root]); parts.append([row.filter(func(p): return p.x > 0.0 and p.x < D.W), fall])
+	for part in parts:
+		var row: Array = part[0]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = clump; mm.instance_count = row.size()
 		for i in row.size(): mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.8, 1.2)), row[i]))
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = gm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
+		if part[1] == fall: rows.append_array(row)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = gm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; part[1].add_child(mi)
 ## A clump of curved blades.
 static func _tuft(blades: int, tall: float, spread: float, seed_value: int) -> Mesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = seed_value
@@ -310,31 +341,37 @@ static var _meadow: Node3D
 static func plot(grass: bool) -> void: if _meadow: _meadow.visible = grass
 static func _plants(root: Node3D) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 5
-	var clear := func(p: Vector3) -> bool: return p.x > -0.9 and p.x < D.W + 0.9 and p.z > -0.7 or (p.z > D.H - 0.5 and p.z < D.H + D.LANE + 0.3) or D.PATCH.grow(0.7).has_point(Vector2(p.x, p.z)) or (p.x > -10.3 and p.x < -2.2 and p.z > 13.9 and p.z < 19.6) or (p.z < -4.6 and p.z > -30.0 and p.x > -35.0 and p.x < 96.0) or D.PLOT.grow(0.35).has_point(Vector2(p.x, p.z))
+	var clear := func(p: Vector3) -> bool: return p.x > -0.9 and p.x < D.W + 0.9 and p.z > -0.7 or (p.z > D.H - 0.5 and p.z < D.H + D.LANE + 0.3) or D.PATCH.grow(0.7).has_point(Vector2(p.x, p.z)) or (p.x > -10.3 and p.x < -2.2 and p.z > 13.9 and p.z < 19.6) or (p.z < -4.6 and p.z > -30.0 and p.x > -35.0 and p.x < 96.0) or D.PLOT.grow(0.35).has_point(Vector2(p.x, p.z)) or Rect2(D.GROUND.meadow.rect).grow(0.4).has_point(Vector2(p.x, p.z)) or Rect2(D.GROUND.south.rect).grow(0.4).has_point(Vector2(p.x, p.z))
 	var gm := _blades("", "grass"); _scatter(root, _tuft(13, 0.17, 0.11, 1), gm, 17000, r, clear, Rect2(-30, -4.6, 92, 48), 0.55, 1.35); _scatter(root, _tuft(9, 0.36, 0.17, 2), gm, 1500, r, clear, Rect2(-30, -4.6, 92, 48), 0.7, 1.25)
 	# More grass to the east, and the meadow that is for sale. That one goes when the factory comes.
 	_scatter(root, _tuft(13, 0.17, 0.11, 1), gm, 4600, r, clear, Rect2(62, -4.6, 28, 48), 0.55, 1.35); _scatter(root, _tuft(9, 0.36, 0.17, 2), gm, 400, r, clear, Rect2(62, -4.6, 28, 48), 0.7, 1.25)
 	_meadow = Node3D.new(); root.add_child(_meadow); var none := func(_p: Vector3) -> bool: return false
 	_scatter(_meadow, _tuft(13, 0.17, 0.11, 1), gm, 2700, r, none, D.PLOT, 0.55, 1.35); _scatter(_meadow, _tuft(9, 0.36, 0.17, 2), gm, 380, r, none, D.PLOT, 0.7, 1.3)
-	var leafy := []; var stem := Look.surf("hide", Color("7d9150") * 1.15, {"per": 0.7, "bump": 0.3, "rough": 0.7}); var stem2 := Look.surf("hide", Color("9a9560") * 1.15, {"per": 0.7, "bump": 0.3, "rough": 0.7})
+	for k in ["meadow", "south"]:
+		var w := Node3D.new(); root.add_child(w); _wild[k] = w; var a := Rect2(D.GROUND[k].rect); _scatter(w, _tuft(13, 0.17, 0.11, 1), gm, int(a.get_area() * 7.0), r, none, a.grow(0.4), 0.55, 1.35); _scatter(w, _tuft(9, 0.36, 0.17, 2), gm, int(a.get_area() * 0.7), r, none, a.grow(0.4), 0.7, 1.25)
+	var on := func(p: Vector3) -> String:
+		for k in ["meadow", "south"]: if Rect2(D.GROUND[k].rect).grow(1.2).has_point(Vector2(p.x, p.z)): return k
+		return ""
+	var leafy := {"": [], "meadow": [], "south": []}; var stem := Look.surf("hide", Color("7d9150") * 1.15, {"per": 0.7, "bump": 0.3, "rough": 0.7}); var stem2 := Look.surf("hide", Color("9a9560") * 1.15, {"per": 0.7, "bump": 0.3, "rough": 0.7})
 	for g in [Vector3(-3.4, 0, 3.5), Vector3(-5.5, 0, 9), Vector3(32.4, 0, 3), Vector3(76.0, 0, 3.5), Vector3(77.0, 0, 11), Vector3(-14, 0, 13), Vector3(4, 0, 27), Vector3(20, 0, 27.5), Vector3(37, 0, 26), Vector3(-9, 0, 26.5)]:
+		var ground: String = on.call(g); var home: Node3D = _wild.get(ground, root)
 		for i in 15:
 			var at: Vector3 = g + Vector3(r.randf_range(-1.5, 1.5), 0, r.randf_range(-1.5, 1.5)); var h := r.randf_range(3.2, 5.6); var way := Vector3(at.x - g.x, 0, at.z - g.z) * 0.16 + Vector3(r.randf_range(-0.2, 0.2), 0, r.randf_range(-0.2, 0.2)); var last := at
-			for k in 5: var t := (k + 1) / 5.0; var p := at + way * t * t * 2.0 + Vector3(0, h * (t - 0.08 * t * t), 0); M.pipe(root, last, p, 0.040 * (1.12 - t * 0.8), stem if i % 3 else stem2); last = p
+			for k in 5: var t := (k + 1) / 5.0; var p := at + way * t * t * 2.0 + Vector3(0, h * (t - 0.08 * t * t), 0); M.pipe(home, last, p, 0.040 * (1.12 - t * 0.8), stem if i % 3 else stem2); last = p
 			for k in 9:
-				var t := r.randf_range(0.38, 1.02); var p := at + way * t * t * 2.0 + Vector3(0, h * (t - 0.08 * t * t), 0); var a := r.randf() * TAU; var out := Vector3(cos(a), 0, sin(a)); var size := r.randf_range(0.75, 1.15) * (1.15 - t * 0.4); var b := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, r.randf_range(-0.6, 0.1)) * Basis(Vector3.RIGHT, r.randf_range(-1.2, 1.2)); leafy.append([Transform3D(b.scaled(Vector3.ONE * size), p + out * size * 0.35), Color(out.x * 0.7, 0.35 + t * 0.4, out.z * 0.7, r.randf())])
-	_sprays(root, leafy, _foliage("bamboo", Color("63803c")))
+				var t := r.randf_range(0.38, 1.02); var p := at + way * t * t * 2.0 + Vector3(0, h * (t - 0.08 * t * t), 0); var a := r.randf() * TAU; var out := Vector3(cos(a), 0, sin(a)); var size := r.randf_range(0.75, 1.15) * (1.15 - t * 0.4); var b := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, r.randf_range(-0.6, 0.1)) * Basis(Vector3.RIGHT, r.randf_range(-1.2, 1.2)); leafy[ground].append([Transform3D(b.scaled(Vector3.ONE * size), p + out * size * 0.35), Color(out.x * 0.7, 0.35 + t * 0.4, out.z * 0.7, r.randf())])
+	var bam := _foliage("bamboo", Color("63803c")); for k in leafy: _sprays(_wild.get(k, root), leafy[k], bam)
 	# Peach trees: blossom in spring, copper in autumn, thin in winter
-	var crowns := [[], []]; for i in 2: _leaf.append(_foliage("leaf", Color("5f8a3a")))
+	var crowns := {"": [[], []], "meadow": [[], []], "south": [[], []]}; for i in 2: _leaf.append(_foliage("leaf", Color("5f8a3a")))
 	var bark := Look.surf("bark", Color.WHITE, {"per": 1.1, "bump": 1.2})
 	for t in [Vector3(-9, 0, 4), Vector3(-13, 0, 7), Vector3(76.5, 0, 17), Vector3(52, 0, 28), Vector3(-17, 0, 26), Vector3(31, 0, 28.5), Vector3(-3, 0, 30), Vector3(13, 0, 39), Vector3(44, 0, 29)]:
-		var s := r.randf_range(1.0, 1.4); var fork: Vector3 = t + Vector3(r.randf_range(-0.1, 0.1), 1.05, r.randf_range(-0.1, 0.1)) * s; M.part(root, M.tube(0.15 * s, 0.21 * s, 1.15 * s, 12), t + Vector3(0, 0.55 * s, 0), bark); M.part(root, M.tube(0.20 * s, 0.34 * s, 0.22 * s, 12), t + Vector3(0, 0.05, 0), bark)
+		var ground: String = on.call(t); var home: Node3D = _wild.get(ground, root); var s := r.randf_range(1.0, 1.4); var fork: Vector3 = t + Vector3(r.randf_range(-0.1, 0.1), 1.05, r.randf_range(-0.1, 0.1)) * s; M.part(home, M.tube(0.15 * s, 0.21 * s, 1.15 * s, 12), t + Vector3(0, 0.55 * s, 0), bark); M.part(home, M.tube(0.20 * s, 0.34 * s, 0.22 * s, 12), t + Vector3(0, 0.05, 0), bark)
 		var mid: Vector3 = t + Vector3(0, 2.35, 0) * s
 		for k in 7:
-			var a := k * TAU / 7.0 + r.randf() * 0.5; var tip: Vector3 = mid + Vector3(cos(a) * r.randf_range(0.7, 1.15), r.randf_range(-0.35, 0.65), sin(a) * r.randf_range(0.7, 1.15)) * s; var knee: Vector3 = fork.lerp(tip, 0.45) + Vector3(0, 0.12, 0) * s; M.pipe(root, fork, knee, 0.075 * s, bark); M.pipe(root, knee, tip, 0.042 * s, bark)
+			var a := k * TAU / 7.0 + r.randf() * 0.5; var tip: Vector3 = mid + Vector3(cos(a) * r.randf_range(0.7, 1.15), r.randf_range(-0.35, 0.65), sin(a) * r.randf_range(0.7, 1.15)) * s; var knee: Vector3 = fork.lerp(tip, 0.45) + Vector3(0, 0.12, 0) * s; M.pipe(home, fork, knee, 0.075 * s, bark); M.pipe(home, knee, tip, 0.042 * s, bark)
 			for j in 44:
-				var q := Vector3(r.randfn(0.0, 0.36), r.randfn(0.05, 0.27), r.randfn(0.0, 0.36)) * s; var p := tip + q; var d := (p - mid) / (1.45 * s); var b := Basis.from_euler(Vector3(r.randf_range(-1.5, 0.1), r.randf() * TAU, r.randf() * TAU)); crowns[1 if r.randf() < 0.4 else 0].append([Transform3D(b.scaled(Vector3.ONE * r.randf_range(0.42, 0.70) * s), p), Color(d.x, d.y, d.z, r.randf())])
-	for i in 2: _sprays(root, crowns[i], _leaf[i])
+				var q := Vector3(r.randfn(0.0, 0.36), r.randfn(0.05, 0.27), r.randfn(0.0, 0.36)) * s; var p := tip + q; var d := (p - mid) / (1.45 * s); var b := Basis.from_euler(Vector3(r.randf_range(-1.5, 0.1), r.randf() * TAU, r.randf() * TAU)); crowns[ground][1 if r.randf() < 0.4 else 0].append([Transform3D(b.scaled(Vector3.ONE * r.randf_range(0.42, 0.70) * s), p), Color(d.x, d.y, d.z, r.randf())])
+	for k in crowns: for i in 2: if crowns[k][i]: _sprays(_wild.get(k, root), crowns[k][i], _leaf[i])
 	# Stones along the verges
 	var stone := Look.surf("concrete", Color("a39d92"), {"per": 0.9, "bump": 1.2, "grime": 0.8}); for i in 70: var p := Vector3(r.randf_range(-24, 54), 0, r.randf_range(-3.5, 40)); if not clear.call(p): M.part(root, M.ball(0.16), p, stone, Vector3(r.randf(), r.randf() * 3.0, r.randf()), Vector3(r.randf_range(0.5, 1.5), r.randf_range(0.35, 0.8), r.randf_range(0.6, 1.3)))
 static func _scatter(root: Node3D, mesh: Mesh, m: Material, n: int, r: RandomNumberGenerator, clear: Callable, area: Rect2, lo: float, hi: float) -> void:

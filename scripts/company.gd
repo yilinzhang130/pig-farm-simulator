@@ -58,9 +58,10 @@ func sites_most() -> int: return D.HQ[s.co.hq - 1].sites if s.co.own else 0
 func gene() -> float: return 1.0 + (0.03 if s.tech.has("genes") else 0.0) + (0.03 if s.tech.has("embryo") else 0.0)
 
 # ---------------------------------------------------------------- founding it, and opening sites
+func firm_open() -> bool: return s.grade >= D.CO_FROM
 func why_not_company() -> String:
 	if s.co.own: return T("You already run a company")
-	if s.grade < D.CO_FROM: return T("First reach your goal: %s") % low(goals()[s.grade if s.grade < D.CO_FROM - 1 else D.CO_FROM - 1].name)
+	if not firm_open(): return T("First reach your goal: %s") % low(goals()[s.grade if s.grade < D.CO_FROM - 1 else D.CO_FROM - 1].name)
 	return T("Not enough money") if s.money < D.HQ[0].cost else ""
 func found_company(title := "") -> String:
 	var why := why_not_company(); if why: return why
@@ -534,7 +535,7 @@ func co_reserve() -> float:
 func _auto_company() -> void:
 	var c: Dictionary = s.co
 	if not c.own:
-		var goal: float = 0.0 if s.grade >= 3 else goals()[s.grade].money       # before the third goal, only with money that goal does not need
+		var goal: float = 0.0 if s.grade >= 3 else goals()[s.grade].get("money", 0)       # before the third goal, only with money that goal does not need
 		if why_not_company() == "" and s.money > goal + D.HQ[0].cost + unit_cost("farmers") + reserve() * 1.5 and (goal > 0.0 or not saving()): if found_company() == "": _say("auto", {"text": T("Founded %s") % c.name})
 		return
 	var e: Dictionary = c.fever

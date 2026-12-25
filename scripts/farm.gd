@@ -27,10 +27,11 @@ func _tick_business(dt: float) -> void:
 	if s.grade < goals().size() and goal_parts().all(func(q): return q[1] >= 1.0):
 		var g = goals()[s.grade]; s.grade += 1; s.won = true; if g.gift: _bonus(g.gift)
 		_say("won", {"goal": g})
+func worth() -> float: return s.money
 ## What the current goal asks for, and how far along each part is.
 func goal_parts() -> Array:
 	if s.grade >= goals().size(): return []
-	var g = goals()[s.grade]; var out := [["money", s.money / g.money, g.money], ["sold", s.stats.sold / float(g.sold), g.sold], ["rep", s.rep / g.rep, g.rep]] if g.has("money") else []
+	var g = goals()[s.grade]; var out := [["worth", worth() / g.worth, g.worth], ["sold", s.stats.sold / float(g.sold), g.sold], ["rep", s.rep / g.rep, g.rep]] if g.has("worth") else []
 	if g.has("floors"): out.append(["floors", tall_floors() / float(g.floors), g.floors])
 	if g.has("staff"): out.append(["staff", employees() / float(g.staff), g.staff])
 	if g.has("regions"): out.append(["regions", s.co.sites.size() / float(g.regions), g.regions])
@@ -49,19 +50,22 @@ func _new_offers() -> void:
 	for r in growers(): places += capacity(r)
 	if places == 0: return
 	var pool := D.BUYERS.keys().filter(func(k): return D.BUYERS[k].grade <= s.grade and D.BUYERS[k].rep <= s.rep)
-	pool = pool.filter(func(k): return D.BUYERS[k].get("mark", "") in ["", s.care.mark])
+	pool = pool.filter(func(k): return D.BUYERS[k].get("mark", "") in ["", s.care.mark] and not D.BUYERS[k].has("permit"))
 	# Skip buyers who want breeds you do not keep, most of the time.
 	pool = pool.filter(func(k): return D.BUYERS[k].breeds.is_empty() or rng.randf() < 0.2 or s.pigs.any(func(p): return _suits(p, D.BUYERS[k].breeds)))
-	# Buyers know what a rare breed is worth. They look at the pigs you keep, so a cross counts for half.
-	var worth := func(b: String) -> float: return D.BREEDS[b].meat if D.BREEDS[b].get("dear", false) else 1.0
-	var herd: Array = s.pigs.filter(func(p): return p.kind == "pig"); var dear: float = worth.call(main_breed())
-	if herd: dear = herd.reduce(func(n, p): return n + (worth.call(p.breed) + worth.call(p.breed2)) * 0.5, 0.0) / herd.size()
+	var dear := _dear()
 	for i in 3:
 		if pool.is_empty(): break
-		var k: String = pool.pop_at(rng.randi() % pool.size()); var b = D.BUYERS[k]
-		var want := clampi(roundi(places * rng.randf_range(b.share[0], b.share[1])), 3, 80)
-		s.offers.append({"id": _id(), "buyer": k, "want": want, "got": 0, "price": snappedf(D.MARKET.base * rng.randf_range(b.rate[0], b.rate[1]) * dear, 0.05), "days": roundf(rng.randf_range(b.days[0], b.days[1])), "due": 0.0})
+		s.offers.append(_offer(pool.pop_at(rng.randi() % pool.size()), places, dear))
 	_contest(); _say("offers", {})
+func _offer(k: String, places: int, dear: float) -> Dictionary:
+	var b = D.BUYERS[k]; var want := clampi(roundi(places * rng.randf_range(b.share[0], b.share[1])), 3, 80)
+	return {"id": _id(), "buyer": k, "want": want, "got": 0, "price": snappedf(D.MARKET.base * rng.randf_range(b.rate[0], b.rate[1]) * dear, 0.05), "days": roundf(rng.randf_range(b.days[0], b.days[1])), "due": 0.0}
+## Buyers know what a rare breed is worth. They look at the pigs you keep, so a cross counts for half.
+func _dear() -> float:
+	var worth := func(b: String) -> float: return D.BREEDS[b].meat if D.BREEDS[b].get("dear", false) else 1.0
+	var herd: Array = s.pigs.filter(func(p): return p.kind == "pig" and not p.has("guest"))
+	return herd.reduce(func(n, p): return n + (worth.call(p.breed) + worth.call(p.breed2)) * 0.5, 0.0) / herd.size() if herd else worth.call(main_breed())
 static func _suits(p, breeds: Array) -> bool: return breeds.is_empty() or breeds.any(func(b): return share(p, b) >= 0.5)
 func sign_deal(i: int) -> String:
 	if i < 0 or i >= s.offers.size(): return T("That offer has gone")

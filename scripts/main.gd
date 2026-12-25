@@ -4,11 +4,11 @@ const D = preload("res://scripts/data.gd")
 const Lang = preload("res://scripts/lang.gd")
 static func T(s: String) -> String: return Lang.t(s)
 const M = preload("res://scripts/models.gd")
-const Farm = preload("res://scripts/farm.gd")
+const Farm = preload("res://scripts/choices.gd")
 const Barn = preload("res://scripts/barnlook.gd")
 const HygLook = preload("res://scripts/hyglook.gd")
 const Scenery = preload("res://scripts/scenery.gd")
-const Ui = preload("res://scripts/rivalui.gd")
+const Ui = preload("res://scripts/landui.gd")
 const Vet = preload("res://scripts/vetlook.gd")
 const Plant = preload("res://scripts/plantlook.gd")
 const Sound = preload("res://scripts/sound.gd")
@@ -66,7 +66,7 @@ func _ready() -> void:
 func language(to: String) -> void:
 	save(); playing = false; Lang.use(to, true); get_tree().reload_current_scene()
 func start(breed: String, easy := false, kind := "village") -> void:
-	farm.new_farm(breed, 0, kind); for k in ["new_v4", "new_v5", "new_v6", "new_v7", "new_v8"]: farm.s.tips[k] = true
+	farm.new_farm(breed, 0, kind); for k in ["new_v4", "new_v5", "new_v6", "new_v7", "new_v8", "new_land"]: farm.s.tips[k] = true
 	_begin()
 	if easy: farm.run_all(true); ui.note(T("Autopilot is running your farm. Watch it grow, and step in whenever you like."))
 	else: ui.note(T("Welcome to your farm. Start with the job at the top left."))
@@ -94,6 +94,8 @@ func resume() -> void:
 	elif farm.came_from < 10: ui.whats_new_rivals()
 	ui.reading = farm.came_from < 10
 	if farm.came_from < 9: ui.also_rivals()
+	if farm.came_from >= 10 and not farm.s.tips.has("new_land"): ui.whats_new_land(); ui.reading = true
+	farm.s.tips.new_land = true
 func _begin() -> void:
 	playing = true; paused = false; go("farm"); Scenery.modern(farm.s.mode == "modern"); redraw(); focus = Vector3(11, 0, 13); far = 31.0
 func save() -> void:
@@ -151,7 +153,7 @@ func _camera(dt: float) -> void:
 	match firm.place:
 		"site": focus = Vector3(clampf(focus.x, -16, 86), 0, clampf(focus.z, Firm.SITE.z, Firm.SITE.z + 38.0)); far = clampf(far, 14.0, 128.0)
 		"map": focus = Vector3(clampf(focus.x, -18, 18), 0, clampf(focus.z, Firm.MAP.z - 18.0, Firm.MAP.z + 18.0)); far = clampf(far, 26.0, 104.0)
-		_: focus = Vector3(clampf(focus.x, -4, D.PLOT.end.x + 2.0), 0, clampf(focus.z, -2, D.H + 5)); far = clampf(far, 7.0, 58.0)
+		_: focus = Vector3(clampf(focus.x, D.GROUND.meadow.rect.position.x, D.PLOT.end.x + 2.0), 0, clampf(focus.z, D.GROUND.terrace.rect.position.y + 6.0, D.GROUND.south.rect.end.y)); far = clampf(far, 7.0, 58.0)
 	var k := 1.0 - exp(-dt * 9.0)
 	_focus = _focus.lerp(focus, k); _yaw = lerp_angle(_yaw, yaw, k); _far = lerpf(_far, far, k)
 	var pitch := deg_to_rad(lerpf(40.0, 54.0, clampf((_far - 11.0) / 40.0, 0, 1)) - 8.0 * clampf((11.0 - _far) / 4.0, 0, 1))
@@ -486,6 +488,7 @@ func _release(m: Vector2) -> void:
 	var g3 := ground(m); if farm.on_plot(Vector2(g3.x, g3.z)): sound.play("click"); ui.open_hall(farm.hall_at(Vector2(g3.x, g3.z))); return
 	var r = farm.room_at(tile(m))
 	if r: sound.play("click"); ui.open_room(r.id)
+	elif farm.land_at(Vector2(g3.x, g3.z)): sound.play("click"); ui.open_grow("land")
 	else: ui.close()
 ## A click on a site or on the map.
 func _pick_firm(q: Dictionary) -> void:
@@ -691,6 +694,20 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"riv_bought": sound.play("coin"); ui.bought(d.r)
 		"riv_show": sound.play("no" if d.gone or d.place > 3 else "chime"); ui.show_over(d)
 		"auto": ui.note(d.text)
+		"land":
+			sound.play("chime")
+			if not farm.s.auto.land: ui.offer((T("You own %s now") if d.how == "own" else T("You rent %s now")) % farm.low(d.name), T("See it"), func(): ui.see_land(d.id); ui.open_grow("land"))
+		"land_left": ui.note(T("You gave up %s") % farm.low(d.name))
+		"sown": ui.note(T("%s: sown on %s") % [d.name, farm.low(d.land)])
+		"harvest": sound.play("scoop"); ui.note(T("Harvest: ") + d.name + T(". ") + (T("%d sacks in the store") % d.sacks if d.sacks else "") + (T(", ") if d.sacks and d.cash else "") + ("+" + ui.cash(d.cash) if d.cash else ""))
+		"raise": sound.play("chime"); ui.note(T("%d pigs from %s are on the way. They paid %s at once") % [d.n, farm.rival_name(d.r), ui.cash(d.up)])
+		"raise_out": ui.note(T("%s fetches %d pigs. They look good") % [farm.rival_name(d.r), d.n])
+		"raise_done": sound.play("coin"); sound.play("chime" if d.plus else "no"); ui.note(T("%s is happy: %d of %d pigs came back. You earned %s, bonus included") % [farm.rival_name(d.r), d.got, d.n, ui.cash(d.all)] if d.plus else T("%s counts %d of %d pigs. You earned %s%s") % [farm.rival_name(d.r), d.got, d.n, ui.cash(d.all), T(", after a fine of %s") % ui.cash(d.fine) if d.fine else ""], d.plus == 0)
+		"permit_ask": sound.play("click"); ui.note(T("The office is looking at your papers: %s") % farm.low(d.name))
+		"permit": sound.play("chime"); ui.offer(T("%s: granted. %s") % [d.name, d.opens], T("Look"), func(): ui.open_grow("permits"))
+		"ring": if not farm.s.auto.calls: sound.play("chime")
+		"ring_done": sound.play("coin" if d.cash else "chime", -3.0); ui.note(d.text + (T(". +%s") % ui.cash(d.cash) if d.cash else ""))
+		"ring_over": ui.note(T("All the fans are on again"))
 
 # ---------------------------------------------------------------- rivals
 var _news_t := -99.0
