@@ -78,10 +78,10 @@ func _draw_ring() -> void:
 	var opts: Array = farm.call_options(); var talk: bool = _talk == c.id; var k := "%d%s%s" % [c.id, talk, opts.map(func(o): return o.why)]
 	if _ring.get_meta("k", "") != k and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_ring.set_meta("k", k); for o in _ring.get_children(): _ring.remove_child(o); o.queue_free()
-		var v := col(6); _ring.add_child(v); var h := row(9); v.add_child(h); var ic := Icon.new("phone", 26, Color("4d7a57")); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ic); h.add_child(text(D.RINGS[c.k].who, 17, INK, true, true)); var n := text("", 13, DIM); h.add_child(n); _ring.set_meta("n", n)
+		var v := col(6); _ring.add_child(v); var h := row(9); v.add_child(h); var ic := Icon.new("phone", 26, Color("4d7a57")); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ic); h.add_child(text(farm.ring_who(c), 17, INK, true, true)); var n := text("", 13, DIM); h.add_child(n); _ring.set_meta("n", n)
 		# Only a small strip until you pick up, so it never hides what happens on the farm.
 		if not talk: h.add_child(button(T("Pick up"), func(): _talk = c.id; main.sound.play("click"); _draw_ring(), "main", 14)); h.add_child(button(T("Let it ring"), func(): _pick_up("no"), "soft", 14)); opts = []; _ring.reset_size.call_deferred(); _put_time(c); return
-		var l := text("\u201c%s\u201d" % D.RINGS[c.k].line, 14, INK, false, true); l.custom_minimum_size.x = 364; v.add_child(l)
+		var l := text("\u201c%s\u201d" % farm.ring_line(c), 14, INK, false, true); l.custom_minimum_size.x = 364; v.add_child(l)
 		for o in opts:
 			var b := button(o.text, func(): _pick_up(o.key), "soft" if o.key == "no" else "main", 14); b.disabled = o.why != ""; v.add_child(b)
 			if o.note or o.why: var q := text(o.why if o.why else o.note, 13, Color("8a5520") if o.why else DIM, false, true); q.custom_minimum_size.x = 364; v.add_child(q)

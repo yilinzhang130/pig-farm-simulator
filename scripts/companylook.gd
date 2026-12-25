@@ -23,6 +23,7 @@ const HEX := 4.5
 var farm
 var place := "farm"
 var sid := 0
+var inside := {}                 # the floor you stand on: {"unit", "floor"}
 var base: Node3D                 # ground, fence, gate, offices
 var units := {}                  # unit id -> {key, node, floors: [{mm, n, kg, key}], lift, crane}
 var lorries := []
@@ -51,7 +52,7 @@ static func plot_x(p: int) -> float: return p * PW + 0.6
 
 # ---------------------------------------------------------------- where the player is looking
 func go(to: String, id := 0) -> void:
-	place = to
+	place = to; inside = {}
 	if to == "site" and id != sid: sid = id; _drop_site()
 	visible = to != "farm"
 func _drop_site() -> void:
@@ -85,7 +86,7 @@ func live(dt: float) -> void:
 		for k in units.keys(): if not seen.has(k): units[k].node.queue_free(); units.erase(k)
 		for i in D.PLOTS: base.get_node("Plot%d" % i).visible = not si.units.any(func(u): return u.plot == i)
 		_people(si)
-	for id in units: _move_unit(si, units[id], dt)
+	for id in units: _move_unit(si, units[id], dt); _slide(si, units[id], dt)
 	_walk(dt); _drive(si, dt)
 
 # ---------------------------------------------------------------- the land, the gate and the offices
@@ -280,8 +281,22 @@ func _herd(n: Node3D, at: Vector3, pens: int, w: float, d: float, seed_value: in
 ## Puts the right number of pigs of the right size on a floor.
 func _stock(si, u, f: Dictionary, h: Dictionary, _i: int) -> void:
 	var mum: bool = f.use == "mums"; var kg: float = 190.0 if mum else f.kg; var ill: String = "asf" if f.known else f.ill.k if f.ill and f.ill.seen else ""; var many := ceili(h.list.size() * clampf(f.n / 1000.0, 0.0, 1.0) * (0.6 if mum else 1.0))
+	var small: Array = f.get("small", []) if not mum and f.st == "grow" else []; if h.get("small", []) != small: h.small = small.duplicate(); h.kg = -9.0
 	_put(h, D.CROSS.look if si.breed == "cross" else si.breed, kg, ill, many)
 	var _u = u
+## The room you can walk through on this floor, and the place of one pig there.
+func floor_box() -> AABB:
+	if inside.is_empty() or not units.has(inside.unit) or units[inside.unit].floors.size() <= inside.floor: return AABB()
+	var q: Dictionary = units[inside.unit]; var o: Vector3 = q.node.position; var i: int = inside.floor
+	return AABB(o + Vector3(1.0, i * H, BACK), Vector3(W + 1.0, H, front(i) - BACK)) if q.kind == "tower" else AABB(o + Vector3(0.6 + i * 9.9, 0, BACK + 1.0), Vector3(8.6, H, FRONT - BACK))
+func pig_place(uid: int, i: int, k: int) -> Vector3:
+	if not units.has(uid) or i >= units[uid].floors.size(): return SITE
+	var h: Dictionary = units[uid].floors[i]; return (h.node as Node3D).global_transform * (h.list[k % h.list.size()][0] as Vector3) + Vector3(0, 0.35, 0)
+func pick_pig(from: Vector3, dir: Vector3) -> int:
+	if floor_box().size == Vector3.ZERO: return -1
+	var h: Dictionary = units[inside.unit].floors[inside.floor]; var best := -1; var near := 0.42
+	for k in h.mm.visible_instance_count: var p := pig_place(inside.unit, inside.floor, k); var t := (p - from).dot(dir); var d := (from + dir * t).distance_to(p); if d < near: near = d; best = k
+	return best
 static func _put(h: Dictionary, breed: String, kg: float, ill: String, many: int) -> void:
 	var mm: MultiMesh = h.mm
 	if h.breed != breed: h.breed = breed; mm.instance_count = 0; mm.mesh = M._skin("pig_" + breed); mm.instance_count = h.list.size(); h.node.material_override = coat(breed); h.kg = -9.0
@@ -289,7 +304,7 @@ static func _put(h: Dictionary, breed: String, kg: float, ill: String, many: int
 		h.kg = kg; h.ill = ill; var size: float = maxf(0.27, 0.92 * pow(kg / 125.0, 0.36)); var mark: float = {"prrs": 1.0, "erysipelas": 2.0, "asf": 3.0, "dysentery": 4.0}.get(ill, 0.0); h.node.set_instance_shader_parameter("young", lerpf(1.24, 1.0, clampf(kg / 60.0, 0, 1)))
 		for i in h.list.size():
 			var q: Array = h.list[i]; var how: int = q[3] if ill == "" else 1 if i % 4 else 0; var down := 0.235 * size if how == 1 else 0.0
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[1]).scaled(Vector3.ONE * size * (0.95 + 0.1 * q[2])), q[0] - Vector3(0, down, 0))); mm.set_instance_custom_data(i, Color(q[2], how, (mark if i % 3 else 0.0) + 0.15 + 0.25 * q[2], q[2]))
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[1]).scaled(Vector3.ONE * size * (0.95 + 0.1 * q[2]) * (0.66 if i in h.get("small", []) else 1.0)), q[0] - Vector3(0, down, 0))); mm.set_instance_custom_data(i, Color(q[2], how, (mark if i % 3 else 0.0) + 0.15 + 0.25 * q[2], q[2]))
 	mm.visible_instance_count = clampi(many, 0, h.list.size())
 
 # ---------------------------------------------------------------- things that move
@@ -298,6 +313,12 @@ func _move_unit(si, q: Dictionary, dt: float) -> void:
 	if q.crane:
 		var c: Dictionary = q.crane; c.jib.rotation.y = 0.15 + sin(_t * 0.22) * 0.42; c.load.position = Vector3(-7.0 - sin(_t * 0.31) * 4.0, 0, 0); c.load.scale.y = 1.0 + 0.35 * sin(_t * 0.4)
 	if q.lift: _move_lift(si, q, dt)
+## A building that moves to another plot walks there, if nothing stands in between.
+func _slide(si, q: Dictionary, dt: float) -> void:
+	if q.u.plot < 0: return
+	var to: float = SITE.x + plot_x(q.u.plot); var x: float = q.node.position.x; if absf(to - x) < 0.02: return
+	var free: bool = si.units.all(func(o): return o.id == q.u.id or o.plot < 0 or not units.has(o.id) or units[o.id].node.position.x < minf(x, to) or units[o.id].node.position.x > maxf(x, to))
+	q.node.position.x = move_toward(x, to, dt * 6.0) if free else to; q.node.position.y = 0.10 * absf(sin(q.node.position.x * 1.5)) if free and absf(q.node.position.x - to) > 0.02 else 0.0
 ## The lift goes where pigs are moving in or out. It carries them, and rides empty the other way.
 func _move_lift(si, q: Dictionary, dt: float) -> void:
 	var l: Dictionary = q.lift; var u: Dictionary = q.u; var busy := -1; var way := ""

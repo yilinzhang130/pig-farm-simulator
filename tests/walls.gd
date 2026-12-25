@@ -9,7 +9,7 @@ extends SceneTree
 ##   rich:    starts with three times the money, on full autopilot, and spends what is left on whatever is still for sale.
 ## MODE=modern plays the modern farm. Every five seconds it asks: which steps forward could I take right now?
 const D = preload("res://scripts/data.gd")
-const Farm = preload("res://scripts/choices.gd")
+const Farm = preload("res://scripts/firm.gd")
 const SMALL := ["sell", "father", "contract", "visitor", "rival", "lend"]      # answers and chores: something to do, but the farm does not grow by it
 var f
 var _room_ok := {}

@@ -876,3 +876,53 @@ static var RINGS := {
 	"bank": {"who": "The village bank", "line": "Quiet day here. Pay back part of your loan now, and we forget a tenth of it."},
 	"scales": {"who": "The market inspector", "line": "Somebody bet me that nobody here can guess the weight of a pig. Shall I bring the scales?"},
 }
+
+## ---- When the company has outgrown the farm where it began.
+## Group plans. Real farms in China sell at 100 to 110 kg, and fatten some pigs to 120 kg or more when the price climbs (The Pig Site, April 2025). Sausages and cured
+## meat in the south-west want fat pigs before winter (Mysteel, December 2025). How much each choice changes growth, feed, illness and price is an estimate.
+const GROUP_STD := {"feed": "norm", "room": "std", "to": 115}
+const GROUP_PICKS := {"feed": ["lean", "norm", "rich", "fine"], "room": ["wide", "std", "tight"], "to": [100, 115, 130]}
+static var GROUP := {
+	"lean": {"name": "By-products", "pace": 0.91, "cost": 0.95, "text": "Bran, brewery grain and old bread. The feed bill is 5% smaller, and pigs grow 9% slower. Good when pork is cheap."},
+	"norm": {"name": "Standard feed", "pace": 1.0, "cost": 1.0, "text": "Maize and soya, as usual."},
+	"rich": {"name": "High-energy feed", "pace": 1.10, "cost": 1.05, "text": "Pigs grow 10% faster, and the feed bill is 5% higher. Good when pork is dear."},
+	"fine": {"name": "Slow-grown", "pace": 0.90, "cost": 1.05, "text": "Better meat, for up to 5% more a kilo. It takes longer and costs more, and some buyers want nothing else."},
+	"wide": {"name": "Roomy", "n": 0.85, "pace": 1.05, "risk": 0.70, "worth": 1.0, "text": "850 pigs on the floor. They grow 5% faster and are ill less often."},
+	"std": {"name": "As usual", "n": 1.0, "pace": 1.0, "risk": 1.0, "worth": 1.0, "text": "1,000 pigs on the floor."},
+	"tight": {"name": "Packed", "n": 1.15, "pace": 0.94, "risk": 1.40, "worth": 0.98, "text": "1,150 pigs on the floor. They grow 6% slower and are ill more often."},
+}
+const GROUP_MOST := 140.0          # nobody buys them heavier
+const FAT := {"from": 120.0, "less": 0.004, "like": 0.008, "late": 1.25}       # above this weight every kilo brings a little less, or more where people cure their own meat, and costs more feed
+const FAT_LIKE := {"sc": 1.0, "hb": 0.5, "gx": 0.5}
+const EVEN := {"from": 0.80, "you": 0.04, "team": 0.015, "top": 0.96, "pay": 0.20}      # buyers pay more for a group of the same size
+const FLOOR_HELP := {"mash": 150.0, "roast": 180.0, "pen": 900.0, "teach": 45.0}      # a quiet pen, a small pig for a restaurant, treating one pen early; seconds to show your team how
+const LITTER := 14
+## Orders from big buyers. Live pigs stay in their own region, so a floor fills an order there. A site with a meat plant can fill any.
+const ORDER := {"first": 25.0, "gap": [70.0, 120.0], "stay": 170.0, "open": 3, "mine": 3, "fine": 12.0, "lot": 900}
+const ORDER_KINDS := ["plain", "heavy", "light", "wide", "fine", "home"]
+static var ORDERS := {
+	"plain": {"name": "Everyday pork", "lo": 104, "hi": 127, "plus": 0.04, "wants": "Any healthy pigs between 105 and 125 kg."},
+	"heavy": {"name": "Sausage and cured meat", "lo": 124, "hi": 142, "plus": 0.06, "wants": "Fat pigs, 125 kg or more."},
+	"light": {"name": "Whole roast pig", "lo": 90, "hi": 107, "plus": 0.07, "wants": "Light pigs, no more than 105 kg."},
+	"wide": {"name": "Room to move", "lo": 104, "hi": 127, "plus": 0.10, "wants": "Pigs from roomy floors."},
+	"fine": {"name": "Slow-grown pork", "lo": 104, "hi": 127, "plus": 0.05, "wants": "Pigs on slow-grown feed."},
+	"home": {"name": "An old Chinese breed", "lo": 95, "hi": 142, "plus": 0.10, "wants": "Pigs of any Chinese breed."},
+}
+## The managers of your sites ring you. Large farms in China wash and heat-dry lorries at the gate (Reuters, July 2019). The prices and what happens next are estimates.
+const BOSS_RINGS := ["b_heat", "b_lorry", "b_soy", "b_home", "b_lift", "b_smell", "b_cam", "b_shelf", "b_band", "b_class"]
+static var BOSS := {
+	"b_heat": "It is boiling hot, and the air washers on the roof cannot keep up. What do we do?",
+	"b_lorry": "A pig lorry is at the gate. Nobody has washed it, and the driver says he is in a hurry.",
+	"b_soy": "Soya is about to get dearer. We can still buy ten minutes of feed at the old price.",
+	"b_home": "Some of my people have not been home for two months. They are asking for a long weekend.",
+	"b_lift": "The lift is stuck between two floors with sixty pigs in it. They are calm. The lift operator is not.",
+	"b_smell": "The village behind us can smell the site when the wind turns. Somebody has painted a banner.",
+	"b_cam": "The camera on floor %d hears coughing. The vet says it is dust. Whom do we believe?",
+	"b_shelf": "A supermarket has empty shelves tonight. They want our group of %d kg pigs now, and pay 7%% more.",
+	"b_band": "The night shift has started a band. They would like to play for the pigs.",
+	"b_class": "The farming college asks if forty students may work here for a while. They are very keen.",
+}
+
+# ---------------------------------------------------------------- moving and changing buildings, see moving.gd. Estimates.
+## Part of the first price for picking a building up, the least it costs, a new gate, what a tile gives back, and the same for a company building.
+const MOVE := {"part": 0.10, "least": 50.0, "gate": 50, "back": 0.5, "site": 0.10}

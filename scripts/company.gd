@@ -131,6 +131,19 @@ func _built(si, u) -> void:
 	if what == "all" and s.co.n.groups == 0 and all_floors() == u.floors.size() and u.floors: for f in u.floors: f.kg = 78.0; f.half = true
 	_best_t = 0.0; _say("co_built", {"site": si.id, "unit": u.id, "kind": u.kind, "floors": u.floors.size(), "name": D.UNITS[u.kind].name if what == "all" else T("%s, floor %d") % [unit_name(si, u), u.floors.size()], "where": site_name(si)})
 static func _new_floor() -> Dictionary: return {"use": "fat", "st": "fill", "t": 0.0, "n": 0.0, "kg": D.CO.from, "ill": {}, "asf": 0.0, "known": false, "lost": 0.0, "groups": 0}
+## How one group is raised, and when it leaves. Without a plan every group is a usual one. See firm.gd.
+func group_to(_si, _f: Dictionary) -> float: return D.CO.to
+func group_most(_si, _f: Dictionary) -> float: return D.CO.to + 20.0
+func group_room(_si, _f: Dictionary) -> float: return 1.0
+func group_pace(_si, _f: Dictionary) -> float: return 1.0
+func group_risk(_si, _f: Dictionary) -> float: return 1.0
+func group_worth(_si, _f: Dictionary) -> float: return 1.0
+func group_feed(_si, _f: Dictionary) -> float: return 1.0
+func group_goes(_si, _f: Dictionary) -> bool: return true
+func _group_ate(_si, _f: Dictionary, _gain: float, _d: float) -> void: pass
+func _group_in(_si, _u, _f: Dictionary) -> void: pass
+func _group_new(_si, _u, _f: Dictionary) -> void: pass
+func _order_extra(_si, _u, _f: Dictionary, _n: float, _brings: float) -> float: return 0.0
 ## A floor of mothers gives piglets to every site: piglets may cross a region's border, pigs for slaughter may not.
 func set_use(sid: int, uid: int, i: int, use: String) -> String:
 	var u = unit(site(sid), uid); if u == null or i >= u.floors.size(): return T("There is no such floor")
@@ -310,27 +323,27 @@ func _tick_floor(si, u, f: Dictionary, d: float) -> void:
 	var c: Dictionary = s.co; f.t += d
 	match f.st:
 		"fill":
-			var secs: float = D.CO.fill * (3.0 if f.use == "mums" else 1.0); f.n = minf(D.CO_FLOOR, D.CO_FLOOR * f.t / secs) * (fill_share() if f.use == "fat" else 1.0)
-			if f.t >= secs: f.st = "mums" if f.use == "mums" else "grow"; f.t = 0.0
+			var secs: float = D.CO.fill * (3.0 if f.use == "mums" else 1.0); f.n = minf(D.CO_FLOOR, D.CO_FLOOR * f.t / secs) * (fill_share() * group_room(si, f) if f.use == "fat" else 1.0)
+			if f.t >= secs: f.st = "mums" if f.use == "mums" else "grow"; f.t = 0.0; _group_in(si, u, f)
 		"grow":
-			f.kg += (D.CO.to - D.CO.from) / grow_secs(si, u.kind) * d * (D.CO_SICK.slow if f.ill or f.asf > 0.0 else 1.0) * (0.0 if f.kg > D.CO.to + 20.0 else 1.0)
+			var had: float = f.kg; f.kg += (D.CO.to - D.CO.from) / grow_secs(si, u.kind) * d * (D.CO_SICK.slow if f.ill or f.asf > 0.0 else 1.0) * group_pace(si, f) * (0.0 if f.kg > group_most(si, f) else 1.0); _group_ate(si, f, f.kg - had, d)
 			var gone: float = minf(f.n, f.n * D.CO.die / grow_secs(si, u.kind) * d * (1.6 - 0.6 * work(si))); f.n -= gone; f.lost += gone; c.n.lost += gone
-			if f.kg >= D.CO.to and not si.lock and f.asf <= 0.0: f.st = "ship"; f.t = 0.0
+			if f.kg >= group_to(si, f) and not si.lock and f.asf <= 0.0 and group_goes(si, f): f.st = "ship"; f.t = 0.0
 		"ship":
 			if si.lock or f.asf > 0.0: f.st = "grow"
 			elif f.t >= D.CO.ship: _ship_floor(si, u, f)
-		"wash": if f.t >= (D.CO.wash_sick if f.get("sick", false) else D.CO.wash): f.st = "fill"; f.t = 0.0; f.n = 0.0; f.kg = D.CO.from; f.erase("sick"); f.erase("half")
+		"wash": if f.t >= (D.CO.wash_sick if f.get("sick", false) else D.CO.wash): f.st = "fill"; f.t = 0.0; f.n = 0.0; f.kg = D.CO.from; f.erase("sick"); f.erase("half"); _group_new(si, u, f)
 	if f.st in ["grow", "mums"] and f.asf <= 0.0: _tick_co_ill(si, u, f, d)
 ## The group leaves: what it brings, less everything it has cost.
 func _ship_floor(si, u, f: Dictionary) -> void:
 	var c: Dictionary = s.co; if f.n < 1.0 or f.use != "fat": f.st = "wash"; f.t = 0.0; return
-	var n: float = f.n; var way := ways_out(si); var worth: float = (1.0 + (co_breed(si.breed).meat - 1.0) * 0.5) * f.kg; var market := co_market()
+	var n: float = f.n; var way := ways_out(si); var worth: float = (1.0 + (co_breed(si.breed).meat - 1.0) * 0.5) * f.kg * group_worth(si, f); var market := co_market()
 	if c.ahead:
 		var fixed: float = minf(n, c.ahead.left); market = lerpf(market, c.ahead.price * D.CO.lot, fixed / n); c.ahead.left -= fixed
 	var cut: float = way.cut; var to: String = way.to; var live := reg_price(si.reg, _loads.get(si.reg, 0.0), market) * worth; var brings := live
 	if cut > 0.0: brings = lerpf(live, reg_price(to, _loads.get(to, 0.0), market) * worth + D.CO.meat + D.CO.fame * s.plant.fame - (D.CO.road if to != si.reg else 0.0), cut)
-	var q := pig_costs(si, u.kind, _sums.get("own", 0.0), not ready_units(si, "mill").is_empty()); if f.get("half", false): q.piglet += 75.0; q.feed *= 0.45
-	var spent: float = (n + f.lost) * (q.piglet + q.care) + (n + f.lost * 0.5) * q.feed + n * (q.haul + q.fee); var got := n * brings + _extra(n, brings); _co_in(got); _co_out(spent); si["in"] += got; si.out += spent
+	var q := pig_costs(si, u.kind, _sums.get("own", 0.0), not ready_units(si, "mill").is_empty()); q.feed *= group_feed(si, f); if f.get("half", false): q.piglet += 75.0; q.feed *= 0.45
+	var spent: float = (n + f.lost) * (q.piglet + q.care) + (n + f.lost * 0.5) * q.feed + n * (q.haul + q.fee); var got := n * brings + _extra(n, brings) + _order_extra(si, u, f, n, brings); _co_in(got); _co_out(spent); si["in"] += got; si.out += spent
 	c.n.sold += int(n); c.n.groups += 1; c.now.pigs += n; f.groups += 1; f.st = "wash"; f.t = 0.0; f.n = 0.0; f.lost = 0.0; f.ill = {}
 	_say("co_sold", {"site": si.id, "unit": u.id, "floor": u.floors.find(f), "n": int(n), "net": got - spent, "value": got})
 
@@ -340,7 +353,7 @@ func ill_rate(si, u) -> float:
 	return D.CO_SICK.rate * D.REGIONS[si.reg].risk / b.hardy * {"tower": 0.8, "barns": 1.0, "farmers": 1.6}.get(u.kind, 1.0) * {"basic": 1.0, "combined": 0.67, "premium": 0.5}[r.vacc] * {"strict": 0.65, "shower": 1.0, "open": 2.6}[r.entry] * {"long": 0.85, "month": 1.0, "week": 1.15}[r.leave] * [1.0, 0.75, 0.55, 0.40][dept("vet")] * (0.75 + 0.4 * bought) * (1.0 + 0.10 * si.odd.size()) * (0.75 if si.mgr.get("way", "") == "clean" else 1.0)
 func _tick_co_ill(si, u, f: Dictionary, d: float) -> void:
 	if f.ill.is_empty():
-		if rng.randf() < ill_rate(si, u) / 60.0 * d: f.ill = {"k": D.CO_ILL[rng.randi() % D.CO_ILL.size()], "t": 0.0, "seen": false, "cure": -1.0}
+		if rng.randf() < ill_rate(si, u) * group_risk(si, f) / 60.0 * d: f.ill = {"k": D.CO_ILL[rng.randi() % D.CO_ILL.size()], "t": 0.0, "seen": false, "cure": -1.0}
 		return
 	var q: Dictionary = f.ill; q.t += d; var gone: float = f.n * D.CO_SICK.die * d * (0.4 if q.cure >= 0.0 else 1.0); f.n -= gone; f.lost += gone; s.co.n.lost += gone
 	if not q.seen and q.t > D.CO_SICK.seen * (1.0 - 0.25 * dept("tech")): q.seen = true; _say("co_ill", {"site": si.id, "unit": u.id, "what": D.ILLS[q.k].name, "where": T("%s: %s") % [site_name(si), floor_name(si, u, u.floors.find(f))], "auto": dept("vet") > 0})
@@ -439,7 +452,7 @@ func co_repay(n: float) -> String:
 	s.co.loan -= n; s.money -= n; return ""
 ## Pigs that will leave within the next minutes, for selling ahead.
 func due_soon(mins: float = D.CO_AHEAD.mins) -> float:
-	var n := 0.0; for si in s.co.sites: for u in si.units: for f in u.floors: if f.use == "fat" and f.st in ["grow", "ship"] and (D.CO.to - f.kg) / (D.CO.to - D.CO.from) * grow_secs(si, u.kind) < mins * 60.0 and not si.lock: n += f.n
+	var n := 0.0; for si in s.co.sites: for u in si.units: for f in u.floors: if f.use == "fat" and f.st in ["grow", "ship"] and (group_to(si, f) - f.kg) / (D.CO.to - D.CO.from) * grow_secs(si, u.kind) < mins * 60.0 and not si.lock: n += f.n
 	return n
 func sell_ahead(part: float) -> String:
 	if s.co.ahead: return T("You have already fixed a price")
@@ -529,7 +542,7 @@ func do_option(q: Dictionary) -> String:
 ## Enough to pay everybody until the next few groups are sold.
 func co_reserve() -> float:
 	var waits := []
-	for si in s.co.sites: for u in si.units: for f in u.floors: if f.use == "fat" and not si.lock: waits.append((D.CO.to - f.kg) / (D.CO.to - D.CO.from) * grow_secs(si, u.kind) / 60.0 + (0.5 if f.st in ["fill", "wash"] else 0.0))
+	for si in s.co.sites: for u in si.units: for f in u.floors: if f.use == "fat" and not si.lock: waits.append(maxf(0.0, group_to(si, f) - f.kg) / (D.CO.to - D.CO.from) * grow_secs(si, u.kind) / 60.0 + (0.5 if f.st in ["fill", "wash"] else 0.0))
 	waits.sort(); var next: float = waits[mini(1, waits.size() - 1)] if waits else 9.0
 	return maxf(reserve(), 0.0) + (maxf(_payroll(), _sums.get("wages", 0.0)) + s.co.loan * D.CO_LOAN.rate + 1500.0) * (minf(next, 9.0) + 1.0) + s.co.sites.reduce(func(n, si): return n + maxf(0.0, crew_wanted(si) - si.crew + si.units.reduce(func(k, u): return k + (D.UNITS[u.kind].staff if u.build else 0), 0)), 0.0) * D.CO.hire
 func _auto_company() -> void:
@@ -544,7 +557,7 @@ func _auto_company() -> void:
 		if site(e.site).units.any(func(u): return u.floors.any(func(f): return f.known)): clear_co(e.site)
 	for si in c.sites:
 		if dept("vet") == 0 and treat_cost(si) > 0.0: treat_site(si.id)
-		if si.found and s.money > 20000.0: fix_odd(si.id)
+		if si.found: _auto_odd(si)
 		if si.odd and s.t - si.seen > 260.0: si.odd.pop_front(); si.found = []; _co_out(D.ODD_COST); si.seen = s.t - 120.0       # the site manager gets round to it in the end
 		if si.mgr.is_empty() and si.units and c.people: do_option({"kind": "chief", "arg": si.id})
 	if c.ahead.is_empty() and s.market.price > D.MARKET.base * 1.14 and not sale_advice().get("sell", true) == false: sell_ahead(1.0)
@@ -562,6 +575,7 @@ func _auto_company() -> void:
 		else: return
 	if do_option(q) == "": _say("auto", {"text": T("Company: ") + (q.text if q.text.begins_with("AI") else low(q.text.left(1)) + q.text.substr(1))}); _best_t = 0.0
 ## Holds the money when only money is missing for the goal, and the company can make the rest within a few minutes.
+func _auto_odd(si) -> void: if s.money > 20000.0: fix_odd(si.id)
 func co_saving() -> bool:
 	if saving(): return true
 	var parts := goal_parts(); if parts.is_empty() or parts[0][0] != "money" or parts.slice(1).any(func(q): return q[1] < 1.0): return false
@@ -588,11 +602,11 @@ func catch_up(seconds: float) -> Dictionary:
 					var left := seconds
 					if f.st == "wash":
 						left -= maxf(0.0, (D.CO.wash_sick if f.get("sick", false) else D.CO.wash) - f.t)
-						if left > 0.0: f.st = "fill"; f.t = 0.0; f.n = 0.0; f.kg = D.CO.from; f.erase("sick")
+						if left > 0.0: f.st = "fill"; f.t = 0.0; f.n = 0.0; f.kg = D.CO.from; f.erase("sick"); _group_new(si, u, f)
 						else: f.t += seconds
-					if f.st == "fill" and left > 0.0: f.n = D.CO_FLOOR; f.st = "grow"; f.t = 0.0; left -= D.CO.fill
-					if f.st == "grow" and left > 0.0: f.kg = minf(D.CO.to, f.kg + (D.CO.to - D.CO.from) / grow_secs(si, u.kind) * left)
-					if f.kg >= D.CO.to: ready_ += 1
+					if f.st == "fill" and left > 0.0: f.n = D.CO_FLOOR * group_room(si, f); f.st = "grow"; f.t = 0.0; left -= D.CO.fill; _group_in(si, u, f)
+					if f.st == "grow" and left > 0.0: var had: float = f.kg; f.kg = maxf(had, minf(group_to(si, f), had + (D.CO.to - D.CO.from) / grow_secs(si, u.kind) * left)); _group_ate(si, f, f.kg - had, 0.0)
+					if f.kg >= group_to(si, f): ready_ += 1
 			si.seen = maxf(si.seen, s.t - 200.0)
 	var was: float = s.t; var out := super(seconds)
 	if c.own:

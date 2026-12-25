@@ -54,14 +54,18 @@ func _tick_ring(dt: float) -> void:
 	if g.now:
 		g.now.left -= dt; if g.now.left <= 0.0: g.now = {}; g.next = _gap_next()
 	else:
-		g.next -= dt; if g.next > 0.0 or herd() < 4 or s.care.ask or s.vet.dealer: return
-		var pool: Array = D.RINGS.keys().filter(func(k): return not g.past.has(k))
+		g.next -= dt; if g.next > 0.0 or _ring_quiet(): return
+		var pool: Array = _callers().filter(func(k): return not g.past.has(k))
 		for i in pool.size(): var j := cr.randi_range(i, pool.size() - 1); var x = pool[i]; pool[i] = pool[j]; pool[j] = x
 		for k in pool:
 			var d := _ring(k); if d.is_empty(): continue
 			d.merge({"k": k, "id": _id(), "left": D.RING.left}); g.now = d; g.n += 1; g.past.append(k); if g.past.size() > 7: g.past.pop_front()
 			_say("ring", {"id": d.id, "k": k}); return
 		g.next = 20.0
+func _callers() -> Array: return D.RINGS.keys()
+func _ring_quiet() -> bool: return true if herd() < 4 or s.care.ask or s.vet.dealer else false
+func ring_who(c: Dictionary) -> String: return D.RINGS[c.k].who
+func ring_line(c: Dictionary) -> String: return D.RINGS[c.k].line
 func _gap_next() -> float: return cr.randf_range(D.RING.gap[0], D.RING.gap[1])
 ## What you can answer: [{"key", "text", "note", "why"}]. The last one is always free.
 func call_options() -> Array:
@@ -174,7 +178,7 @@ func moves() -> Array:
 	var out := []; var add := func(id: String, rank: float, title: String, why: String, cost: float, act: Array, go := "", no := "", gain := "") -> void:
 		out.append({"id": id, "rank": rank, "title": title, "why": why, "cost": cost, "act": act, "go": go, "gain": gain, "no": no if no != T("Not enough money") else "", "can": pays(cost) and no == "", "wait": 0.0 if pays(cost) else secs_to(cost)})
 	var b := main_breed(); var big := modern()
-	if s.ring.now: add.call("ring", 0.0, T("The phone is ringing"), T("%s. One answer costs nothing.") % D.RINGS[s.ring.now.k].who, 0, [], "call")
+	if s.ring.now: add.call("ring", 0.0, T("The phone is ringing"), T("%s. One answer costs nothing.") % ring_who(s.ring.now), 0, [], "call")
 	# Pigs to sell, promises to make, mothers who wait
 	var ripe: Array = s.pigs.filter(func(p): return ready(p) and not p.sale)
 	if ripe.size() >= 2 and s.auto.sell == "off": add.call("sell", 1.0, T("Sell %d pigs") % ripe.size(), T("They are ready, and eat every day they stay."), 0, ["sell"], "", "", "+" + _money(ripe.reduce(func(n, p): return n + price(p), 0)))
@@ -310,7 +314,7 @@ func run_all(on: bool) -> void: super(on); s.auto["calls"] = on
 func more_choices() -> Array:
 	var out := []
 	for m in moves():
-		if m.id in ["sell", "deal", "mate", "group", "plan", "upgrade", "tech", "plant", "company"]: continue
+		if m.id in ["sell", "deal", "mate", "group", "plan", "upgrade", "tech", "plant", "company", "home"]: continue
 		out.append(["call" if m.id == "ring" else m.id, "" if m.can else "goal" if m.no else "money"])
 	return out
 ## What costs nothing: the telephone, pigs of another company in a barn that stands empty, and a day of work for somebody else.
@@ -321,6 +325,6 @@ func play_free() -> bool:
 ## Takes the best step that leaves enough money.
 func play_more(keep: float) -> bool:
 	for m in moves():
-		if not m.can or m.id in ["ring", "loan", "sell", "deal", "mate", "group", "plan", "lend"] or m.cost > 0 and s.money < m.cost + keep: continue
+		if not m.can or m.id in ["ring", "loan", "sell", "deal", "mate", "group", "plan", "lend", "home"] or m.cost > 0 and s.money < m.cost + keep: continue
 		if do_move(m) == "": return true
 	return false

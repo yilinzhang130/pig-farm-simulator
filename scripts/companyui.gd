@@ -51,11 +51,12 @@ func _round(id: int) -> void:
 	offer(D.ODD[new[0]], T("Put it right, %s") % cash(farm.site(id).found.size() * D.ODD_COST), func(): ok(farm.fix_odd(id), "chime"))
 func _draw_places(c: Dictionary) -> void:
 	var f = main.firm; var wide: float = get_viewport().get_visible_rect().size.x - 330.0 - (412.0 if _panel.visible else 16.0); _places.size = Vector2(wide, 40)
-	var k := "%s %s %s %s %s" % [f.place, f.sid, _there(), c.sites.map(func(si): return [si.id, si.lock]), main.farm.s.plant.own]; if _places.get_meta("k", "") == k: return
+	var k := "%s %s %s %s %s %s" % [f.place, f.sid, _there(), c.sites.map(func(si): return [si.id, si.lock]), main.farm.s.plant.own, main.farm.home_run()]; if _places.get_meta("k", "") == k: return
 	_places.set_meta("k", k); for o in _places.get_children(): _places.remove_child(o); o.queue_free()
 	var list := [[T("Farm"), f.place == "farm" and not _there(), func(): _go(false), false]]; if main.farm.s.plant.own: list.append([T("Factory"), _there(), func(): _go(true), false])
 	for si in c.sites: list.append([main.farm.site_name(si), f.place == "site" and f.sid == si.id, func(): see(si.id), si.lock])
-	list.append([T("Map"), f.place == "map", see_map, false])
+	if main.farm.home_run(): list = [[T("Map"), f.place == "map", see_map, false]] + list.slice(1) + [[T("Old farm"), list[0][1], list[0][2], false]]
+	else: list.append([T("Map"), f.place == "map", see_map, false])
 	for q in list:
 		var b := button(q[0], func(): q[2].call(); refresh(), "soft", 14); b.custom_minimum_size.y = 34; var bg: Color = PINK if q[1] else Color("8a3a36") if q[3] else PLUM
 		for st in [["normal", bg], ["hover", bg.lightened(0.14)], ["pressed", bg.darkened(0.12)]]: b.add_theme_stylebox_override(st[0], sb(st[1], 11, 13, 5))
@@ -93,9 +94,10 @@ func open_company() -> void:
 		var farm = main.farm; var c: Dictionary = farm.s.co
 		if not c.own: _founding(farm); return
 		var tabs := row(5); add(tabs)
-		for t in [["now", T("Today")], ["sites", T("Sites")], ["team", T("Teams")], ["money", T("Money")]]: var b := button(t[1], func(): _ctab = t[0]; main.sound.play("click"); _redraw(), "on" if _ctab == t[0] else "soft", 14); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tabs.add_child(b)
+		for t in _tabs(): var b := button(t[1], func(): _ctab = t[0]; main.sound.play("click"); _redraw(), "on" if _ctab == t[0] else "soft", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tabs.add_child(b)
 		_company_tab(farm, c),
 	func(): return _company_key())
+func _tabs() -> Array: return [["now", T("Today")], ["sites", T("Sites")], ["team", T("Teams")], ["money", T("Money")]]
 func _company_tab(farm, c: Dictionary) -> void:
 	match _ctab:
 		"sites": _sites(farm, c)
@@ -205,7 +207,7 @@ func _site_people(farm, si) -> void:
 	var l := text("", 13, DIM, false, true); add(l); _live.append(func(): l.text = T("%d of %d people. About %d leave in a minute, and new ones are found by themselves.") % [roundi(si.crew), farm.crew_wanted(si), roundi(farm.leaving(si) * si.crew)])
 func _site_breed(farm, si) -> void:
 	head(T("Breed")); var best: String = farm.best_breed(si.reg); add(breed_choice(farm.co_breeds(), si.breed, func(b): farm.set_co_breed(si.id, b); main.sound.play("click"); refresh(), _redraw))
-	add(traits(farm.co_breed(si.breed), 104.0)); say(T("New groups arrive in this breed."), DIM, 13); say(T("%s earns the most here.") % farm.co_breed(best).name if best != si.breed else T("This one earns the most here."), Color("8a5520") if best != si.breed else GREEN, 14)
+	add(traits(farm.co_breed(si.breed) if si.breed != "cross" else D.BREEDS[D.CROSS.look].merged(D.CROSS, true), 104.0)); say(T("New groups arrive in this breed."), DIM, 13); say(T("%s earns the most here.") % farm.co_breed(best).name if best != si.breed else T("This one earns the most here."), Color("8a5520") if best != si.breed else GREEN, 14)
 static var COST_NAME := {"piglet": "Piglet", "feed": "Feed", "care": "Vaccines, power, hygiene", "haul": "Lorry", "fee": "Paid to the farmer"}
 func _site_money(farm, si) -> void:
 	var kind: String = "tower"; for u in si.units: if u.kind in ["tower", "barns", "farmers"]: kind = u.kind; break
@@ -234,10 +236,11 @@ func _floor_state(farm, si, u, f: Dictionary) -> String:
 		"ship": return T("Leaving for the %s") % (T("meat plant") if farm.ways_out(si).cut > 0.0 else T("market"))
 		"wash": return T("Empty, and being washed")
 		"mums": return T("Mothers. About %d piglets a minute") % int(D.CO.litters)
-	return T("%d kg, ready in %s") % [int(f.kg), clock(maxf(0.0, (D.CO.to - f.kg) / (D.CO.to - D.CO.from) * farm.grow_secs(si, u.kind)))]
+	if f.get("hold", false): return T("%d kg, waiting for your word") % int(f.kg)
+	return T("%d kg, ready in %s") % [int(f.kg), clock(maxf(0.0, (farm.group_to(si, f) - f.kg) / (D.CO.to - D.CO.from) * farm.grow_secs(si, u.kind) / maxf(0.1, farm.group_pace(si, f))))]
 func _floor_card(farm, si, u, i: int) -> void:
 	var f: Dictionary = u.floors[i]; var bad: bool = f.known; var c := card(BLUSH if bad else SOFT, 12, 12, 8); var v := col(3); c.add_child(v); var h := row(8); v.add_child(h); var t := col(0); h.add_child(t); t.add_child(text(T("Floor %d") % (i + 1) if u.kind == "tower" else T("Barn %d") % (i + 1) if u.kind == "barns" else T("1,000 pigs on 50 farms"), 15, INK, true)); var l := text("", 13, DIM, false, true); t.add_child(l); var g := Graph.new(GREEN, 7.0); v.add_child(g)
-	_live.append(func(): l.text = _floor_state(farm, si, u, f) + (T(". %s%s") % [D.ILLS[f.ill.k].name, T(", under treatment") if f.ill.cure >= 0.0 else T(", not treated yet")] if f.ill and f.ill.seen and not f.known else ""); g.put(1.0 if f.use == "mums" and f.st == "mums" else f.n / D.CO_FLOOR if f.st == "fill" else (f.kg - D.CO.from) / (D.CO.to - D.CO.from), RED if f.known else Color("c08457") if f.ill and f.ill.seen else GREEN))
+	_live.append(func(): l.text = _floor_state(farm, si, u, f) + (T(". %s%s") % [D.ILLS[f.ill.k].name, T(", under treatment") if f.ill.cure >= 0.0 else T(", not treated yet")] if f.ill and f.ill.seen and not f.known else ""); g.put(1.0 if f.use == "mums" and f.st == "mums" else f.n / D.CO_FLOOR if f.st == "fill" else (f.kg - D.CO.from) / (farm.group_to(si, f) - D.CO.from), RED if f.known else Color("c08457") if f.ill and f.ill.seen else GREEN))
 	if u.kind != "farmers" and not bad and not si.lock:
 		var to: String = "fat" if f.use == "mums" else "mums"; var b := button(T("Fatten pigs") if to == "fat" else T("Mothers, %s") % cash(D.CO.sows), func(): ok(farm.set_use(si.id, u.id, i, to), "chime"), "soft", 13); b.tooltip_text = lines(T("Your own piglets cost about half as much as bought ones, and bring in less illness. One floor of mothers feeds about three floors of growing pigs.") if to == "mums" else T("Use this floor for growing pigs again. The mothers leave.")); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
 	add(c)
