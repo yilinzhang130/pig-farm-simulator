@@ -12,6 +12,7 @@ const Ui = preload("res://scripts/rivalui.gd")
 const Vet = preload("res://scripts/vetlook.gd")
 const Plant = preload("res://scripts/plantlook.gd")
 const Sound = preload("res://scripts/sound.gd")
+const Music = preload("res://scripts/music.gd")
 const Boards = preload("res://scripts/rivallook.gd")
 const Firm = preload("res://scripts/companylook.gd")
 var save_path := "user://farm.save"
@@ -19,6 +20,7 @@ var save_path := "user://farm.save"
 var farm = Farm.new()
 var ui
 var sound
+var music
 var plant
 var firm                      # the company: its sites and the map
 var cam: Camera3D
@@ -52,6 +54,7 @@ func _ready() -> void:
 	ghost = Node3D.new(); add_child(ghost)
 	var t := TorusMesh.new(); t.inner_radius = 0.485; t.outer_radius = 0.515; ring = M.part(self, t, Vector3(0, 0.08, 0), M.mat(Color("f0c24a"), 0.5, 0.9)); ring.visible = false
 	sound = Sound.new(); sound.firm = firm; add_child(sound); firm.noise.connect(func(what: String, where: Vector3, loud: float): sound.at(what, where.x, where.z, loud))
+	music = Music.new(); add_child(music)
 	farm.event.connect(_on_event)
 	farm.new_farm("large_white", 3)
 	ui = Ui.new(); ui.main = self; add_child(ui); Barn.font = ui.bold
@@ -113,7 +116,7 @@ func redraw() -> void:
 
 # ---------------------------------------------------------------- every frame
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.25)
+	dt = minf(dt, 0.25); music.live(dt, playing, paused or not sound.on)
 	if playing and not paused and not ui.reading: farm.tick(dt)
 	elif not playing: yaw += dt * 0.02
 	_camera(dt); _watch(dt)

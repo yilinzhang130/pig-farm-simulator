@@ -1694,6 +1694,7 @@ const MAP := {
 	"Weather and season. Click for the calendar.": "天气和季节。点一下看日历。",
 	"Pause or go on. Space does the same.": "暂停或继续。按空格键也一样。",
 	"Sound on or off": "打开或关闭声音",
+	"Music on or off": "打开或关闭音乐",
 	"How to play, and what the signs mean": "怎么玩，以及各种牌子的意思",
 	"Plan": "规划",
 	"What to build next for your breed, step by step": "按你的品种，一步步告诉你接下来建什么",

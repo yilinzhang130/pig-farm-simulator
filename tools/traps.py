@@ -44,4 +44,5 @@ for f in sorted(glob.glob("scripts/*.gd")):
     for m in re.finditer(r"(?<!\w)(?:ok|_result)\(", open(f, encoding="utf-8").read()):
         w = re.fullmatch(r'\s*"(\w+)"', second(m.string, m.end()))
         if w and w.group(1) not in known: bad += 1; print("%s: a button asks for a sound that does not exist: %s" % (f, w.group(1)))
+for n in sorted(set(re.findall(r'"(\w+)"', re.search(r"const LEVEL := (.*)", open("scripts/music.gd").read()).group(1))) ^ {os.path.basename(f)[:-4] for f in glob.glob("assets/music/*.res")}): bad += 1; print("music without a file, or a file nobody plays:", n)
 print("%d sounds, all from recordings" % len(have)); sys.exit(1 if bad else 0)

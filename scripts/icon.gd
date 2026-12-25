@@ -61,6 +61,8 @@ func _art(c: Vector2, s: float, col: Color) -> void:
 		_poly(c, s, [[-9, -3], [-5, -3], [1, -8], [1, 8], [-5, 3], [-9, 3]], col)
 		if kind == "sound": draw_arc(c + Vector2(2, 0) * s, 5 * s, -0.9, 0.9, 10, col, 2 * s, true); draw_arc(c + Vector2(2, 0) * s, 9 * s, -0.9, 0.9, 12, col, 2 * s, true)
 		else: _line(c, s, [[4, -4], [10, 4]], col, 2.2); _line(c, s, [[10, -4], [4, 4]], col, 2.2)
+	elif kind == "music": for q in [[-6, 6], [5, 4]]: draw_circle(c + Vector2(q[0], q[1]) * s, 3.4 * s, col); _line(c, s, [[q[0] + 2.4, q[1]], [q[0] + 2.4, q[1] - 13]], col, 2.0); _line(c, s, [[-4.4, -6], [8.2, -8]], col, 3.4)
+	elif kind == "nomusic": draw_circle(c + Vector2(-6, 6) * s, 3.4 * s, col); _line(c, s, [[-3.6, 6], [-3.6, -8], [0.5, -4]], col, 2.0); _line(c, s, [[4, -4], [10, 4]], col, 2.2); _line(c, s, [[10, -4], [4, 4]], col, 2.2)
 	elif kind == "help": draw_string(ThemeDB.fallback_font, c + Vector2(-5, 7.5) * s, "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(21 * s), col)
 	elif kind == "close": _line(c, s, [[-6, -6], [6, 6]], col, 3.0); _line(c, s, [[6, -6], [-6, 6]], col, 3.0)
 	elif kind == "remove": _poly(c, s, [[-6, -4], [6, -4], [5, 10], [-5, 10]], col); _line(c, s, [[-8, -6], [8, -6]], col, 2.6); _line(c, s, [[-3, -9], [3, -9]], col, 2.6)

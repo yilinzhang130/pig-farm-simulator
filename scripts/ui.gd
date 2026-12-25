@@ -455,6 +455,7 @@ func title(saved: bool) -> void:
 	var m := row(10); b.add_child(m); m.add_child(text(T("How do you want to play?"), 16, INK, true)); m.add_child(choice([[false, T("I run the farm")], [true, T("Run it for me")]], _easy, func(x): _easy = x; title(saved))); m.add_child(text(T("Your team builds, hires, breeds and sells. You can step in at any time.") if _easy else T("You make the decisions. Your team does the daily work."), 14, DIM, false, true))
 	var h := row(10); h.alignment = BoxContainer.ALIGNMENT_END; b.add_child(h)
 	for k in Lang.NAMES: var lb := button(Lang.NAMES[k], func(): main.language(k), "on" if k == Lang.code else "soft", 15); lb.custom_minimum_size = Vector2(88, 50); h.add_child(lb)
+	var mb := _square("music" if main.music.on else "nomusic", func(): main.music.flip(); title(saved), 50, SOFT, INK); mb.tooltip_text = T("Music on or off"); h.add_child(mb)
 	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(gap)
 	if saved: var r := button(T("Continue my farm"), func(): _clear(); main.resume(), "green", 18); r.custom_minimum_size = Vector2(210, 50); h.add_child(r)
 	var go := button(T("Start with %s") % q.name, func(): _begin(saved), "main", 18); go.custom_minimum_size = Vector2(260, 50); h.add_child(go)

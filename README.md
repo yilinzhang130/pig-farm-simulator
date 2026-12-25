@@ -64,6 +64,7 @@ Not sure what to build? Open **Plan**. Too much to do? Open **Autopilot**.
 ## Good to know
 
 - [Every sound is a real recording](SOUNDS.md) of a pig, a bird or a tool. Piglets and coughs are silent until somebody shares a good one.
+- [A country tune](SOUNDS.md#music) on guitar and harmonica, and a slower version of it on the farm. Both were written by an AI and are played with recordings of real instruments. One button turns only the music off.
 - This is an early version. Automatic players have tested it far more than real people have.
 - The Chinese text has not been checked by a native reader yet. Corrections are welcome.
 - [What is real, and what is game](docs/what-is-real.md) lists the facts, the shortcuts and the sources. The game is not veterinary advice.
@@ -77,7 +78,7 @@ Get [Godot 4.8](https://godotengine.org/download), import this folder and press 
 | Folder | What it holds |
 |---|---|
 | `scripts` | The game. Rules and graphics are kept apart, so the farm can run without a screen |
-| `assets` | Baked models, textures and sounds |
+| `assets` | Baked models, textures, sounds and music |
 | `tools` | The scripts that made the assets |
 | `tests` | 93 groups of rule tests, a robot that plays with real clicks, and the picture taker |
 | `press` | Pictures you may use to write about the game |
@@ -86,4 +87,4 @@ Run every rule test with `tests/all.sh <path to Godot>`.
 
 ## Licence
 
-[MIT](LICENSE). You may use, change and share it, and even sell your own version, as long as you keep the licence note. The sound recordings are in the public domain. The game runs on [Godot Engine](https://godotengine.org/license), also MIT.
+[MIT](LICENSE). You may use, change and share it, and even sell your own version, as long as you keep the licence note. The recordings of sounds and instruments are in the public domain. The game runs on [Godot Engine](https://godotengine.org/license), also MIT.
