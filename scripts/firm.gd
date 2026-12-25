@@ -1,4 +1,4 @@
-extends "res://scripts/moving.gd"
+extends "res://scripts/reach.gd"
 ## When the company outgrows the farm where it began: a manager takes over the old farm, and you play the company. You choose how each group of
 ## 1,000 is raised and when it is sold, walk onto the floors and help pigs one by one, take big orders, and answer when a site manager rings.
 
@@ -73,7 +73,7 @@ func group_forecast(si, u, f: Dictionary, p := {}, ahead := true) -> Dictionary:
 	var late := maxf(0.0, to - maxf(kg, D.FAT.from)); var eat: float = had.get("eat", kg - D.CO.from) + (to - kg - late + late * D.FAT.late) * D.GROUP[p.feed].cost
 	var worth: float = (1.0 + (co_breed(si.breed).meat - 1.0) * 0.5) * to * _group_worth(si.reg, to, (had.get("fine", 0.0) + (to - kg if p.feed == "fine" else 0.0)) / maxf(1.0, to - D.CO.from), evenness(had), p.room)
 	var way := ways_out(si); var market := co_market() * (expected_price(secs) / expected_price(0.0) if ahead else 1.0); var one := reg_price(si.reg, _loads.get(si.reg, 0.0), market) * worth
-	if way.cut > 0.0: one = lerpf(one, reg_price(way.to, _loads.get(way.to, 0.0), market) * worth + D.CO.meat + D.CO.fame * s.plant.fame - (D.CO.road if way.to != si.reg else 0.0), way.cut)
+	if way.cut > 0.0: one = lerpf(one, reg_price(way.to, _loads.get(way.to, 0.0), market) * worth + D.CO.meat + D.CO.fame * s.plant.fame - meat_road(si.reg, way.to), way.cut)
 	var q := pig_costs(si, u.kind, _sums.get("own", 0.0), not ready_units(si, "mill").is_empty()); var lost: float = had.get("lost", 0.0)
 	var spent: float = (n + lost) * (q.piglet + q.care) + (n + lost * 0.5) * q.feed * eat / L * (s.co.feed.k if s.co.get("feed", {}) else 1.0) + n * (q.haul + q.fee); if had.get("half", false): spent = n * (q.piglet + 75.0 + q.care + q.feed * eat / L * 0.45 + q.haul + q.fee)
 	return {"n": n, "brings": n * one, "net": n * one - spent, "secs": secs, "each": (n * one - spent) / (maxf(0.0, (kg - D.CO.from) / L * grow_secs(si, u.kind)) + secs + D.CO.fill + D.CO.ship + D.CO.wash) * 60.0}
@@ -397,8 +397,14 @@ func moves() -> Array:
 		if q.kind == "mums" and not unit(site(q.arg[0]), q.arg[1]).floors.any(func(f): return f.use == "fat" and f.st in ["fill", "wash"]): continue
 		if q.mins == INF or q.kind == "chief" and out.any(func(m): return m.id == "co" and m.act[1].kind == "chief"): continue
 		add.call("co", 4.0 + i * 0.4 if q.kind != "chief" else 1.0, q.text, q.why, q.cost, ["co", q], "", T("+%s a minute") % _money(q.gain)); i += 1; cheap = cheap or q.cost <= s.money
+	# Another way to grow: buy a rival, or make a friend who may sell one day
+	var pool := busy_rivals().filter(func(k): return herd_share(k) <= D.RIV.share); pool.sort_custom(func(a, b): return rival_price(a) < rival_price(b))
+	for k in pool:
+		var why := why_not_buy(k)
+		if why in ["", T("Not enough money")]: add.call("rival", 4.6, T("Buy %s") % D.RIVALS[k].name, T("%s pigs, and their buyers with them.") % _th(rival_pigs(k)), rival_price(k), ["rival", k], "", T("+%s a minute") % _money(rival_earns(k))); break
+		if s.money > rival_price(k) and why_not_dinner(k) == "": add.call("dinner", 4.9, T("Invite %s to dinner") % D.RIVALS[k].boss, T("A friend may sell you the company one day."), dinner_cost(), ["dinner", k]); break
 	if why_not_list() == "": add.call("list", 3.2, T("Go to the stock exchange"), T("Investors buy a part of your company, for %s.") % _money(co_value() * D.CO_LIST.share), 0, [], "money")
-	if not cheap and co_loan_max() - c.loan >= 20000.0: var n: float = minf(floorf((co_loan_max() - c.loan) / 10000.0) * 10000.0, 300000.0); add.call("co_loan", 5.6 if s.money > 0.0 else 0.9, T("Borrow %s from the bank") % _money(n), T("Enough for the next step. You pay it back when you like."), 0, ["co_loan", n], "money")
+	if not cheap and s.money < 500000.0 and co_loan_max() - c.loan >= 20000.0: var n: float = minf(floorf((co_loan_max() - c.loan) / 10000.0) * 10000.0, 300000.0); add.call("co_loan", 5.6 if s.money > 0.0 else 0.9, T("Borrow %s from the bank") % _money(n), T("Enough for the next step. You pay it back when you like."), 0, ["co_loan", n], "money")
 	out.sort_custom(func(x, y): return x.rank + (0.0 if x.can else 20.0 + (minf(900.0, x.wait) if x.wait >= 0.0 else 900.0) / 60.0) < y.rank + (0.0 if y.can else 20.0 + (minf(900.0, y.wait) if y.wait >= 0.0 else 900.0) / 60.0)); return out
 func do_move(m: Dictionary) -> String:
 	var a: Array = m.act; if a.is_empty(): return super(m)
@@ -410,6 +416,8 @@ func do_move(m: Dictionary) -> String:
 		"go_group": return sell_group(a[1], a[2], a[3])
 		"ahead": return sell_ahead(1.0)
 		"co_loan": return co_borrow(a[1])
+		"rival": return buy_rival(a[1])
+		"dinner": return dinner(a[1])
 		"co": var why := do_option(a[1]); _best_t = 0.0; return why
 	return super(m)
 func _auto_company() -> void:

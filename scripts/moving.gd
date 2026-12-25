@@ -92,7 +92,7 @@ func unit_move_cost(sid: int, uid: int, plot: int) -> int:
 	var o = _on_plot(si, plot); return int(snappedf((unit_value(u) + (unit_value(o) if o and o != u else 0.0)) * D.MOVE.site, 1000.0))
 func why_not_move_unit(sid: int, uid: int, plot: int) -> String:
 	var si = site(sid); var u = unit(si, uid) if si else null; if u == null: return T("It is already gone")
-	if u.plot < 0 or plot < 0 or plot >= D.PLOTS: return T("That does not work")
+	if u.plot < 0 or plot < 0 or plot >= plots(si): return T("That does not work")
 	if u.plot == plot: return T("It stands here now")
 	if si.lock: return T("Not while there is swine fever here")
 	var o = _on_plot(si, plot); if u.build or (o and o.build): return T("The builders are still busy here")

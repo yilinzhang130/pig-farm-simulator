@@ -849,6 +849,51 @@ func t_movemany() -> void:
 		ok(done > 12, "%s: %d buildings moved" % [m, done]); ok(out == 0 and stuck == 0, "nothing left outside (%d), no pig lost (%d)" % [out, stuck]); var seen: Dictionary = f._reach(f._ground()); ok(f.s.rooms.all(func(r): return seen.has(Vector2i(r.door[0], r.door[1]))), "every gate can be reached")
 		run(f, 60.0); ok(f.s.pigs.size() > 10, "work goes on with %d pigs" % f.s.pigs.size())
 	finished += 1
+## The field next to a site, once the site is full.
+func t_nextdoor() -> void:
+	var f = big(); f.s.money = 1.0e8; var si: Dictionary = f.s.co.sites[0]; ok(f.plots(si) == D.PLOTS and f.why_not_field(si.id) != "", "first you build on the land you have")
+	var fill := func() -> void: while f.free_plot(si) >= 0: var why: String = f.add_unit(si.id, "barns"); if why: ok(false, why); break
+	fill.call(); ok(f.why_not_unit(si.id, "barns") != "", "a full site takes no more buildings"); ok(f.co_options().any(func(q): return q.kind == "field") or f._find_best().any(func(q): return q.kind == "field"), "the company sees the field next door")
+	var cash: float = f.s.money; var worth: float = f.assets(); ok(f.buy_field(si.id) == "" and f.plots(si) == D.PLOTS + 2, "two more plots"); ok(absf(cash - f.s.money - f.land_cost(si.reg) * D.NEXT_DOOR.cost[0]) < 1000.0, "for $%d" % (cash - f.s.money)); ok(f.assets() - worth > (cash - f.s.money) * 0.5, "land keeps most of its worth")
+	ok(f.free_plot(si) == D.PLOTS, "the new plot is the next one to build on"); ok(f.add_unit(si.id, "tower") == "" and si.units[-1].plot == D.PLOTS, "a tower goes up there"); si.units[-1].build = {}; ok(f.move_unit(si.id, si.units[-1].id, 0) == "" and si.units[-1].plot == 0, "and can change places with an old one")
+	fill.call(); ok(f.buy_field(si.id) == "" and f.plots(si) == D.PLOTS + 4, "and two more, for a lot more money"); fill.call(); ok(f.why_not_field(si.id) != "", "then the land ends: %s" % f.why_not_field(si.id)); ok(f.move_unit(si.id, si.units[0].id, 8) != "", "there is no ninth plot"); ok(f.why_not_field(99) != "", "no field for a site that is not there")
+	co_run(f, 120.0); ok(is_finite(f.s.money) and is_finite(f.co_profit()), "a site with eight buildings runs"); var g = Farm.new(); ok(g.unpack(f.pack()) and g.plots(g.s.co.sites[0]) == D.PLOTS + 4, "it is saved")
+	for z in f.s.co.sites: z.erase("more"); z.erase("hit")
+	for k in ["abroad", "sent"]: f.s.co.erase(k)
+	for u in si.units: if u.plot >= D.PLOTS: u.plot = -1
+	g = Farm.new(); ok(g.unpack(f.pack()) and g.plots(g.s.co.sites[0]) == D.PLOTS and g.s.co.abroad.is_empty(), "a company from before opens with four plots"); f = big(); f.s.money = 10.0; ok(f.why_not_field(f.s.co.sites[0].id) != "", "not without money"); finished += 1
+## Pork across the sea, and what swine fever does to each market.
+func t_abroad() -> void:
+	var f = big(9, 6, 60.0); f.s.money = 1.0e8; f._add_site("gd"); f._add_site("sd"); var c: Dictionary = f.s.co; var a: Dictionary = c.sites[0]; var b: Dictionary = c.sites[1]
+	for r in D.ABROAD_ORDER: ok(f.why_not_abroad(r) != "" and f.open_abroad(r) != "" and not f.sells_to(r), "%s: %s" % [r, f.why_not_abroad(r)])
+	for si in c.sites: ok(f.add_unit(si.id, "abattoir") == "", "a meat plant in %s" % f.site_name(si)); ok(f.plants() < c.sites.size(), "it counts once it is ready"); si.units[-1].build = {}
+	ok(f.plants() == 3, "three plants"); c.dept.vet = 1; c.rules.entry = "shower"; ok(f.why_not_abroad("hk") == "" and f.why_not_abroad("jp") != "", "Hong Kong asks for less than Japan"); c.rules.entry = "open"; ok(f.why_not_abroad("hk") != "", "nobody buys from an open gate"); c.rules.entry = "shower"; c.dept.vet = 3
+	var home: String = f.ways_out(a).to; ok(D.REGIONS.has(home), "at first the meat stays in the country"); var had: float = f.one_pig(a, "tower").net; var cash: float = f.s.money
+	for r in D.ABROAD_ORDER: ok(f.open_abroad(r) == "" and f.sells_to(r), "%s opens" % r); ok(f.open_abroad(r) != "", "once")
+	ok(cash - f.s.money == D.ABROAD_ORDER.reduce(func(n, r): return n + D.ABROAD[r].cost, 0), "all three cost $%d" % (cash - f.s.money)); co_run(f, 2.0); ok(D.ABROAD.has(f.ways_out(a).to), "the best price is now across the sea: %s" % f.ways_out(a).to); ok(f.one_pig(a, "tower").net > had, "a pig leaves $%.0f, and $%.0f before" % [f.one_pig(a, "tower").net, had])
+	ok(D.ABROAD_ORDER.all(func(r): return f.reg_price(r, 0.0) > f.reg_price(r, 3000.0)), "a full market pays less there too")
+	# Swine fever at one site
+	a.lock = true; co_run(f, 1.0); ok(f.shut_for("hk", a) > 0.0 and f.shut_for("hk", b) == 0.0, "Hong Kong stops buying from that site only"); ok(f.shut_for("sg", b) > 0.0 and not "sg" in f.outlets(b), "Singapore stops buying from everybody"); ok(f.shut_for("jp", a) == 0.0 and "jp" in f.outlets(a), "Japan buys cooked meat, and goes on"); co_run(f, 60.0); ok(is_equal_approx(f.shut_for("sg"), D.FEVER_FREE), "the ten minutes start when it is over")
+	a.lock = false; co_run(f, 300.0); ok(f.shut_for("sg") > 0.0, "half way it is still closed"); co_run(f, 301.0); ok(f.shut_for("sg") == 0.0 and f.shut_for("hk", a) == 0.0, "after ten clean minutes all is open again")
+	for q in a.units[0].floors: q.kg = 114.0; q.st = "grow"; q.n = 1000.0
+	c.sent = {}; co_run(f, 60.0); ok(c.sent.values().reduce(func(n, x): return n + x, 0.0) > 100.0, "meat really goes there: %s" % c.sent); ok(f.goals().any(func(g): return g.has("abroad")), "there is a goal for it"); var g = Farm.new(); ok(g.unpack(f.pack()) and g.sells_to("jp") and g.shut_for("jp") == 0.0, "it is saved")
+	# The next step names it, and autopilot does it. An order of a shop at home still gets a fair price
+	f = big(9, 6, 60.0); f.s.money = 1.0e8; f.s.co.dept.vet = 3; ok(f.add_unit(f.s.co.sites[0].id, "abattoir") == "", "one plant"); f.s.co.sites[0].units[-1].build = {}; f.s.co.abroad = {"hk": 0.0}
+	for q in [["abroad", "sg"], ["field", f.s.co.sites[0].id]]: ok(f.do_option({"kind": q[0], "arg": q[1]}) == (f.why_not_abroad("sg") if q[0] == "abroad" else f.why_not_field(q[1])), "a step that cannot be done says why")
+	finished += 1
+## The card at the left of the screen gives advice that a poor farmer can follow.
+func t_advice() -> void:
+	var f = Farm.new(); f.new_farm("large_white", 5, "village"); f.max_step = 0.5; run(f, 5.0); var kit := []
+	for i in 1200:
+		run(f, 1.0); f.s.auto.sell = "ready"
+		for m in f.moves(): if m.can and m.no == "" and m.id != "ring" and not f.move_needs_menu(m):
+			var had: float = f.s.money; if f.do_move(m) == "" and m.cost > 0.0 and not m.id in ["group", "mate", "hire"] and f.s.money < 0.0: kit.append([m.title, had, f.s.money])
+			break
+	ok(kit.is_empty(), "doing what it says never spends the last money: %s" % [kit.slice(0, 3)]); ok(f.s.pigs.size() > 12, "after 20 minutes there are %d pigs" % f.s.pigs.size())
+	f = farm(); pen(f); run(f, 2.0); f.s.money = 5000.0; f.s.backlog = 5.0; f.s.auto.hire = false; if f.s.applicants.is_empty(): f.s.applicants.append({"name": "Test", "wage": 20.0, "feed": 1.0, "clean": 1.0, "care": 1.0, "quirk": "neat"})
+	ok(f.moves().any(func(q): return q.id == "hire" and q.can), "work piles up: hire somebody"); ok(not f.can_lend(), "and nobody leaves to work for another farm"); f.s.backlog = 0.0; ok(not f.moves().any(func(q): return q.id == "hire"), "no more once the work is done")
+	f.s.money = 160.0; f.s.staff[0].wage = 90.0; ok(f.moves().filter(func(q): return q.id == "plan").all(func(q): return not q.can or f.s.money - q.cost >= f.burn() * D.KEEP.pigs - 1.0), "a step that takes the feed money has to wait")
+	f = farm(); f.s.grade = 1; f.s.plant.own = false; ok(f.moves().all(func(q): return q.id != "permit" or q.act[1] != "meat"), "the factory is a step of its own, not a permit"); finished += 1
 func t_coplot() -> void:
 	var f = big(); var si: Dictionary = f.s.co.sites[0]; var u: Dictionary = si.units[0]; var at: int = u.plot; var to := (at + 2) % D.PLOTS; var cash: float = f.s.money; ok(f.move_unit(si.id, u.id, at) != "", "it stands there already"); ok(f.move_unit(si.id, u.id, 9) != "", "no such plot")
 	ok(f.move_unit(si.id, u.id, to) == "" and u.plot == to and f.s.money == cash - f.unit_move_cost(si.id, u.id, at), "a tower walks to a free plot for $%d" % (cash - f.s.money)); ok(f.add_unit(si.id, "mill") == "", "a mill is begun"); var m: Dictionary = si.units[-1]; ok(m.plot != to, "on a free plot"); ok(f.move_unit(si.id, u.id, m.plot) != "", "not while it is being built")
@@ -856,7 +901,7 @@ func t_coplot() -> void:
 	var top: Dictionary = u.floors[-1]; top.kg = 40.0; ok(f.drop_floor(si.id, u.id) != "", "small pigs live on the top floor"); top.kg = 100.0; var sold: int = f.s.co.n.sold; var n: int = u.floors.size(); ok(f.drop_floor(si.id, u.id) == "" and u.floors.size() == n - 1 and f.s.co.n.sold > sold, "now it goes, and the pigs are sold"); u.floors[-1].use = "mums"; ok(f.drop_floor(si.id, u.id) != "", "mothers stay")
 	u.floors.resize(1); ok(f.drop_floor(si.id, u.id) != "", "one floor has to stay"); co_run(f, 20.0); ok(is_finite(f.s.money), "the site goes on"); finished += 1
 func _init() -> void:
-	var groups := ["home", "groups", "orders", "finds", "bosses", "comoves", "moving", "movemany", "coplot", "tight", "broke", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold", "land", "fields", "sides", "better", "raise", "permits", "calls", "moves", "worth", "growauto"]
+	var groups := ["nextdoor", "abroad", "advice", "home", "groups", "orders", "finds", "bosses", "comoves", "moving", "movemany", "coplot", "tight", "broke", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold", "land", "fields", "sides", "better", "raise", "permits", "calls", "moves", "worth", "growauto"]
 	var pick := OS.get_cmdline_user_args()
 	for g in groups:
 		if pick.is_empty() or pick.has(g):
@@ -1266,8 +1311,8 @@ func t_company() -> void:
 	ok(f.add_unit(si.id, "farmers") != "", "four families at most"); ok(f.open_region("zj") != "" and f.open_region("gd") == "" and f.open_region("sc") != "", "the head office can look after two sites"); ok(f.grow_hq() == "" and f.open_region("sc") == "", "a bigger one looks after four")
 	co_run(f, 60.0); was = f.s.money; var id: int = si.units[1].id; ok(f.remove_unit(si.id, id) == "" and f.unit(si, id) == null and f.s.money > was and f.free_plot(si) >= 0, "a building can go again, and its plot is free")
 	# Goals
-	f.s.grade = f.goals().size() - 4; ok(f.goal_parts().map(func(q): return q[0]) == ["floors", "cosold"] and not f.saving(), "company goals count floors and pigs"); f.s.grade += 1; ok(f.goal_parts().map(func(q): return q[0]) == ["staff", "regions", "cosold"], "then people and regions")
-	f.s.co.n.sold = 70000; si.crew = 2000.0; run(f, 1.0); ok(f.s.grade == f.goals().size() - 2, "and the next goal follows"); f.s.grade = f.goals().size() - 1; ok(f.goal_parts().map(func(q): return q[0]) == ["rank"], "the last goal is to be the largest"); finished += 1
+	f.s.grade = f.goals().size() - D.CO_GOALS.size(); ok(f.goal_parts().map(func(q): return q[0]) == ["floors", "cosold"] and not f.saving(), "company goals count floors and pigs"); f.s.grade += 1; ok(f.goal_parts().map(func(q): return q[0]) == ["staff", "regions", "cosold"], "then people and regions")
+	f.s.co.n.sold = 70000; si.crew = 2000.0; run(f, 1.0); ok(f.s.grade == f.goals().size() - D.CO_GOALS.size() + 2, "and the next goal follows"); f.s.grade += 1; ok(f.goal_parts().map(func(q): return q[0]) == ["rank"], "then you have to be the largest"); f.s.grade += 1; ok(f.goal_parts().map(func(q): return q[0]) == ["abroad"], "then sell across the sea"); f.s.grade += 1; ok(f.goal_parts().map(func(q): return q[0]) == ["cosold"] and f.s.grade == f.goals().size() - 1, "and at last a million pigs"); finished += 1
 func t_comoney() -> void:
 	var f = firm(); var si: Dictionary = f.s.co.sites[0]; si.breed = "large_white"; f.s.market.price = D.MARKET.base; f._sums = f.co_sums(f._shape())
 	var one: Dictionary = f.one_pig(si); ok(one.net > 50.0 and one.net < 140.0, "one Large White brings $%d and costs $%d" % [one.brings, one.brings - one.net]); var all := {}
@@ -1350,7 +1395,7 @@ func t_rivals() -> void:
 	f.s.t += 1.0; f.rival("comet").bust = 1.0; f.rival("comet").at = {}; for i in 6: f._tick_rivals(0.5)
 	ok(f.rival("comet").bust == 0.0 and f.rival_floors("comet") == 4, "and starts again, smaller")
 	# The last goal
-	f = contest(); f.s.grade = f.goals().size() - 1; ok(f.goals()[-1].name == "Be number one" and f.goal_parts()[0][1] < 1.0, "the last goal is to be the largest"); for k in f.busy_rivals(): f.rival(k).at = {"ha": 2}
+	f = contest(); f.s.grade = f.goals().size() - 3; ok(f.goals()[-3].name == "Be number one" and f.goal_parts()[0][1] < 1.0, "one goal is to be the largest"); for k in f.busy_rivals(): f.rival(k).at = {"ha": 2}
 	ok(f.my_place() == 1 and f.goal_parts()[0][1] >= 1.0, "met when nobody is larger"); finished += 1
 func t_rivmatter() -> void:
 	# Every matter: words, choices, and what each choice does

@@ -169,6 +169,7 @@ func _region_card(farm, r: String, alone: bool) -> void:
 	_region_extra(farm, r, v); var why: String = farm.why_not_region(r); var b := button(T("Buy land, %s") % cash(farm.land_cost(r)), func(): if ok(farm.open_region(r), "chime"): farm.s.co.sites[-1].breed = farm.best_breed(r); see(farm.s.co.sites[-1].id), "main", 14); b.disabled = why != ""; v.add_child(b); if why and why != T("Not enough money"): v.add_child(text(why, 13, Color("8a5520"), false, true))
 	add(k)
 func _region_extra(_farm, _r: String, _v: VBoxContainer) -> void: pass
+func _sea_signs(_farm, _f, _want: Dictionary) -> void: pass
 func _pct(x: float, more: String, less: String) -> String: var n := roundi((x - 1.0) * 100.0); return T("at the usual price") if n == 0 else "%d%% %s" % [absi(n), more if n > 0 else less]
 func open_region_card(r: String) -> void:
 	var si = main.farm.site_in(r); if si: see(si.id); return
@@ -191,14 +192,15 @@ func _unit_state(farm, si, u) -> String:
 	if u.build and u.build.what == "all": return T("Ready in %s") % clock(u.build.left)
 	var out := ""; if u.floors: var ill: int = u.floors.filter(func(f): return f.known or (f.ill and f.ill.seen)).size(); out = T("%s, %s pigs%s") % [_count(u.floors.size(), "floor") if u.kind == "tower" else _count(u.floors.size(), "barn") if u.kind == "barns" else T("50 family farms"), num(u.floors.reduce(func(n, f): return n + f.n, 0.0)), T(", %d ill") % ill if ill else ""]
 	elif u.kind == "mill": out = T("Feed for every pig on this site, 12% cheaper")
-	elif u.kind == "abattoir": var w: Dictionary = farm.ways_out(si); out = T("Takes %d%% of the pigs here. Most of the meat goes to %s") % [roundi(w.cut * 100.0), D.REGIONS[w.to].name]
+	elif u.kind == "abattoir": var w: Dictionary = farm.ways_out(si); out = T("Takes %d%% of the pigs here. Most of the meat goes to %s") % [roundi(w.cut * 100.0), farm.buyers_in(w.to).name]
 	return out + (T(". Floor %d is ready in %s") % [u.floors.size() + 1, clock(u.build.left)] if u.build else "")
 func _build_list(farm, si) -> void:
-	head(T("Build")); var free: int = D.PLOTS - si.units.filter(func(u): return u.plot >= 0).size(); say(T("%s left here.") % (T("No plots are") if free == 0 else T("1 plot is") if free == 1 else T("%d plots are") % free)); var ideas: Array = farm.co_options()
+	head(T("Build")); var free: int = farm.plots(si) - si.units.filter(func(u): return u.plot >= 0).size(); say(T("%s left here.") % (T("No plots are") if free == 0 else T("1 plot is") if free == 1 else T("%d plots are") % free)); var ideas: Array = farm.co_options(); _more_land(farm, si, free)
 	for k in D.UNIT_ORDER:
 		var why: String = farm.why_not_unit(si.id, k); if why and why != T("Not enough money"): continue
 		var q: Dictionary = D.UNITS[k]; var c := card(); var v := col(4); c.add_child(v); v.add_child(text(q.name, 16, INK, true, true)); v.add_child(text(q.text, 13, DIM, false, true)); var hit := ideas.filter(func(o): return o.kind == "unit" and o.arg[0] == si.id and o.arg[1] == k); if hit: v.add_child(text(_soon(hit[0].mins) + T("."), 13, GREEN if hit[0].mins < 20.0 else DIM, false, true))
 		var b := button(T("%s, %s") % [T("Build it with one floor") if k == "tower" else T("Sign them") if k == "farmers" else T("Build it"), cash(farm.unit_cost(k))], func(): ok(farm.add_unit(si.id, k), "build"), "main", 14); b.disabled = why != ""; v.add_child(b); add(c)
+func _more_land(_farm, _si, _free: int) -> void: pass
 func _site_people(farm, si) -> void:
 	head(T("Team")); var c := card(); var v := col(5); c.add_child(v)
 	if si.mgr: v.add_child(text(si.mgr.name, 16, INK, true, true)); v.add_child(text(T("%s. %s. %s a minute.") % [D.WAYS[si.mgr.way].name, D.WAYS[si.mgr.way].text, cash(si.mgr.wage)], 13, DIM, false, true))
@@ -298,6 +300,7 @@ func _draw_signs() -> void:
 			var si = farm.site_in(r); var at: Vector3 = f.MAP + f.hexes(r) + Vector3(0, 0.6, 3.2); var name_of: String = D.REGIONS[r].name
 			if si: want[r] = ["isolate" if si.lock else "company", T("%s: swine fever") % name_of if si.lock else T("%s: %s pigs") % [name_of, num(roundf(farm.site_pigs(si) / 10.0) * 10.0)] if si.units else T("%s: nothing built yet") % name_of, Color("d5705c") if si.lock else Color("97bd98"), at, func(): see(si.id), T("Click to go there.")]
 			else: var can: bool = farm.why_not_region(r) == ""; want[r] = ["money", T("%s: %s") % [name_of, cash(farm.land_cost(r))], Color("e3ae45") if can else Color("c9d2d8"), at, func(): open_region_card(r), D.REGIONS[r].text]
+		if c.sites.size() > 1: _sea_signs(farm, f, want)
 	else:
 		var si = farm.site(f.sid); if si == null: return
 		for u in si.units:

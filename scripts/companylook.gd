@@ -65,7 +65,9 @@ func spot() -> Vector3: return MAP + Vector3(-1.0, 0, 3.4) if place == "map" els
 func _middle() -> float:
 	var si = farm.site(sid); if si == null: return 20.0
 	var most := 0; for u in si.units: most = maxi(most, u.plot)
-	return clampf((most + 1) * PW / 2.0, 14.0, 42.0)
+	return clampf((most + 1) * PW / 2.0, 14.0, wide() / 2.0)
+## How far the land of this site goes to the east. It grows when you buy the field next door.
+func wide() -> float: var si = farm.site(sid); return PW * (farm.plots(si) if si else D.PLOTS)
 ## Everything that is drawn for a site, checked twice a second.
 func live(dt: float) -> void:
 	if place == "farm": return
@@ -73,8 +75,11 @@ func live(dt: float) -> void:
 	if place == "map": _live_map(dt); return
 	var si = farm.site(sid); if si == null: return
 	if base == null: _make_base(si)
-	var key := "%s %s %s" % [farm.s.co.hq, farm.s.plant.label, farm.s.co.name]
-	if key != _key: if _key: base.queue_free(); base = null; _make_base(si)
+	var key := "%s %s %s %d" % [farm.s.co.hq, farm.s.plant.label, farm.s.co.name, farm.plots(si)]
+	if key != _key and _key:
+		base.queue_free(); base = null; _make_base(si)
+		for q in lorries: q.node.queue_free()
+		lorries = []
 	_key = key
 	if _slow <= 0.0:
 		_slow = 0.4; var seen := {}
@@ -84,14 +89,14 @@ func live(dt: float) -> void:
 			if not units.has(u.id) or units[u.id].key != k: units[u.id] = _make_unit(si, u); units[u.id].key = k
 			for i in units[u.id].floors.size(): if i < u.floors.size(): _stock(si, u, u.floors[i], units[u.id].floors[i], i)
 		for k in units.keys(): if not seen.has(k): units[k].node.queue_free(); units.erase(k)
-		for i in D.PLOTS: base.get_node("Plot%d" % i).visible = not si.units.any(func(u): return u.plot == i)
+		for i in farm.plots(si): base.get_node("Plot%d" % i).visible = not si.units.any(func(u): return u.plot == i)
 		_people(si)
 	for id in units: _move_unit(si, units[id], dt); _slide(si, units[id], dt)
 	_walk(dt); _drive(si, dt)
 
 # ---------------------------------------------------------------- the land, the gate and the offices
 func _make_base(si) -> void:
-	base = Node3D.new(); base.position = SITE; add_child(base); var n := base; var wide := PW * D.PLOTS; var steel := Look.galv(); var white := Look.clean(Color("eceeec")); var glass := M.mat(Color("27343a"), 0.12); var band := stripe()
+	base = Node3D.new(); base.position = SITE; add_child(base); var n := base; var wide := wide(); var steel := Look.galv(); var white := Look.clean(Color("eceeec")); var glass := M.mat(Color("27343a"), 0.12); var band := stripe()
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(420, 300); g.mesh = pm; g.position = Vector3(42, -0.06, 10); g.material_override = Scenery._ground(); g.set_meta("fan", true); n.add_child(g)
 	M.part(n, M.box(wide + 20.0, 0.06, 21.6), Vector3(wide / 2.0 - 8.0, -0.03, 10.4), Look.concrete(Color("e6ebef"), 0.05))
 	var lane := Scenery._lane(); lane.set_shader_parameter("at", Vector2(SITE.z + 24.8, 1.55)); var road := M.part(n, M.box(420, 0.05, 3.4), Vector3(42, -0.02, 24.8), lane); road.set_meta("fan", true)
@@ -101,7 +106,7 @@ func _make_base(si) -> void:
 	var x0 := -17.8; var x1 := wide + 2.6
 	fence(n, Vector3(x0, 0, 21.0), Vector3(x0, 0, -0.4)); fence(n, Vector3(x0, 0, -0.4), Vector3(x1, 0, -0.4)); fence(n, Vector3(x1, 0, -0.4), Vector3(x1, 0, 21.0)); fence(n, Vector3(x0, 0, 21.0), Vector3(-8.4, 0, 21.0)); fence(n, Vector3(-3.6, 0, 21.0), Vector3(wide - 2.2, 0, 21.0))
 	# Marked-out plots
-	for i in D.PLOTS:
+	for i in farm.plots(si):
 		var o := Node3D.new(); o.name = "Plot%d" % i; n.add_child(o); var yellow := Look.clean(Color("c79a2e")); var a := plot_x(i); var b := a + PW - 2.2; var mid := (a + b) / 2.0
 		for q in [[Vector3(mid, 0.012, BACK), b - a, 0.12], [Vector3(mid, 0.012, FRONT), b - a, 0.12], [Vector3(a, 0.012, 8.5), 0.12, FRONT - BACK], [Vector3(b, 0.012, 8.5), 0.12, FRONT - BACK]]: M.part(o, M.box(q[1], 0.02, q[2]), q[0], yellow)
 		Barn._merge(o); label(o, T("Empty plot"), Vector3(mid, 0.03, 8.3), 0.018, Color("6c6a63"), Vector3(-PI / 2, 0, 0))
@@ -118,14 +123,14 @@ func _make_base(si) -> void:
 	for x in [-16.6, -10.4]: M.part(n, M.box(0.18, 2.3, 0.18), Vector3(x, 1.15, 20.6), steel)
 	M.part(n, M.box(6.6, 1.15, 0.14), Vector3(-13.5, 1.75, 20.6), white); M.part(n, M.box(6.6, 0.18, 0.15), Vector3(-13.5, 1.20, 20.6), band)
 	# Trees and hedges along the fence
-	var bush := Look.surf("grass", Color(0.62, 0.80, 0.58), {"per": 0.8, "bump": 2.0, "grime": 0.0}); for i in 40: M.part(n, M.ball(0.42), Vector3(-2.6 + i * 2.06, 0.18, 21.7), bush, Vector3.ZERO, Vector3(1.5, 0.95, 0.9))
+	var bush := Look.surf("grass", Color(0.62, 0.80, 0.58), {"per": 0.8, "bump": 2.0, "grime": 0.0}); for i in int((wide - 1.6) / 2.06): M.part(n, M.ball(0.42), Vector3(-2.6 + i * 2.06, 0.18, 21.7), bush, Vector3.ZERO, Vector3(1.5, 0.95, 0.9))
 	Barn._merge(n); label(n, farm.s.co.name, Vector3(-13.5, 1.84, 20.68), minf(0.0115, 6.0 / (maxi(8, farm.s.co.name.length()) * 40.0)), Color("2a2f33")); label(n, T("%s site") % D.REGIONS[si.reg].name, Vector3(-13.5, 1.44, 20.68), 0.0042, Color("5a6066"))
 	_trees(n)
 func _trees(n: Node3D) -> void:
-	var r := RandomNumberGenerator.new(); r.seed = sid * 31 + 5; var bark := Look.surf("bark", Color.WHITE, {"per": 1.1, "bump": 1.2}); var list := []; var wood := Node3D.new(); n.add_child(wood); var gm := Scenery._blades("", "grass"); var clear := func(p: Vector3) -> bool: return p.x > -18.2 and p.x < 87.2 and p.z > -0.8 and p.z < 21.6 or p.z > 22.6 and p.z < 27.0 or p.z > 21.0 and p.z < 23.0 and (p.x > -8.6 and p.x < -3.4 or p.x > 81.8 and p.x < 86.8) or p.z > 28.0 and p.z < 40.0 and p.x > 2.0 and p.x < 84.0
-	Scenery._scatter(wood, Scenery._tuft(13, 0.17, 0.11, 1), gm, 5200, r, clear, Rect2(-34, -14, 140, 60), 0.8, 1.7)
+	var w := wide(); var r := RandomNumberGenerator.new(); r.seed = sid * 31 + 5; var bark := Look.surf("bark", Color.WHITE, {"per": 1.1, "bump": 1.2}); var list := []; var wood := Node3D.new(); n.add_child(wood); var gm := Scenery._blades("", "grass"); var clear := func(p: Vector3) -> bool: return p.x > -18.2 and p.x < w + 3.2 and p.z > -0.8 and p.z < 21.6 or p.z > 22.6 and p.z < 27.0 or p.z > 21.0 and p.z < 23.0 and (p.x > -8.6 and p.x < -3.4 or p.x > w - 2.2 and p.x < w + 2.8) or p.z > 28.0 and p.z < 40.0 and p.x > 2.0 and p.x < 84.0
+	Scenery._scatter(wood, Scenery._tuft(13, 0.17, 0.11, 1), gm, int(5200 * (w + 56.0) / 140.0), r, clear, Rect2(-34, -14, w + 56.0, 60), 0.8, 1.7)
 	for i in 34:
-		var at := Vector3(r.randf_range(-40, 118), 0, r.randf_range(-17, -4)) if i < 22 else Vector3(r.randf_range(-44, 122), 0, r.randf_range(42, 52)) if i < 28 else Vector3([-24.0, 94.0][i % 2] + r.randf_range(-4, 4), 0, r.randf_range(0, 20)); var s := r.randf_range(1.2, 2.0)
+		var at := Vector3(r.randf_range(-40, w + 34.0), 0, r.randf_range(-17, -4)) if i < 22 else Vector3(r.randf_range(-44, w + 38.0), 0, r.randf_range(42, 52)) if i < 28 else Vector3([-24.0, w + 10.0][i % 2] + r.randf_range(-4, 4), 0, r.randf_range(0, 20)); var s := r.randf_range(1.2, 2.0)
 		M.part(wood, M.tube(0.11 * s, 0.19 * s, 1.9 * s, 9), at + Vector3(0, 0.9 * s, 0), bark); var mid := at + Vector3(0, 2.6, 0) * s
 		for j in 70: var q := Vector3(r.randfn(0.0, 0.62), r.randfn(0.0, 0.52), r.randfn(0.0, 0.62)) * s; var b := Basis.from_euler(Vector3(r.randf_range(-1.5, 0.1), r.randf() * TAU, r.randf() * TAU)); var d := q / (1.3 * s); list.append([Transform3D(b.scaled(Vector3.ONE * r.randf_range(0.65, 1.05) * s), mid + q), Color(d.x, d.y, d.z, r.randf())])
 	Barn._merge(wood); Scenery._sprays(wood, list, Scenery._leaf[0])
@@ -358,10 +363,11 @@ func _walk(dt: float) -> void:
 		else: c.wait -= dt; for i in 2: arm[i] = -0.55 + sin(_t * 5.0 + i + c.ph) * 0.22; bend[i] = -0.75; bend.z = 0.22; bend.w = sin(_t * 0.7 + c.ph) * 0.4
 		var face: float = ((0.0 if c.dir > 0 else PI) if side else PI / 2 * c.dir) if go else (PI / 2 if side else PI); c.turn = lerp_angle(c.turn, face, minf(1.0, dt * 7.0)); n.position = SITE + c.from + (Vector3(0, 0, c.at) if side else Vector3(c.at, 0, 0)); n.rotation.y = c.turn; Plant.pose(n, leg, arm, bend)
 ## Lorries come in at the left gate, stop at a building, and leave at the right one. They queue, and never drive through each other.
-static var _way: Curve2D
-static func way() -> Curve2D:
+static var _ways := {}
+func way() -> Curve2D:
+	var w := wide(); var _way: Curve2D = _ways.get(w)
 	if _way == null:
-		var w := PW * D.PLOTS; _way = Curve2D.new(); _way.bake_interval = 0.3; _way.add_point(Vector2(-75, 24.1)); _way.add_point(Vector2(-10.5, 24.1), Vector2.ZERO, Vector2(3.4, 0)); _way.add_point(Vector2(-6.0, 20.9), Vector2(0, 1.8), Vector2(0, -1.4)); _way.add_point(Vector2(-2.6, ROAD), Vector2(-2.0, 0), Vector2.ZERO); _way.add_point(Vector2(w - 3.0, ROAD), Vector2.ZERO, Vector2(2.0, 0)); _way.add_point(Vector2(w + 0.4, 20.9), Vector2(0, -1.4), Vector2(0, 1.8)); _way.add_point(Vector2(w + 5.0, 24.1), Vector2(-3.4, 0), Vector2.ZERO); _way.add_point(Vector2(w + 80.0, 24.1))
+		_way = Curve2D.new(); _ways[w] = _way; _way.bake_interval = 0.3; _way.add_point(Vector2(-75, 24.1)); _way.add_point(Vector2(-10.5, 24.1), Vector2.ZERO, Vector2(3.4, 0)); _way.add_point(Vector2(-6.0, 20.9), Vector2(0, 1.8), Vector2(0, -1.4)); _way.add_point(Vector2(-2.6, ROAD), Vector2(-2.0, 0), Vector2.ZERO); _way.add_point(Vector2(w - 3.0, ROAD), Vector2.ZERO, Vector2(2.0, 0)); _way.add_point(Vector2(w + 0.4, 20.9), Vector2(0, -1.4), Vector2(0, 1.8)); _way.add_point(Vector2(w + 5.0, 24.1), Vector2(-3.4, 0), Vector2.ZERO); _way.add_point(Vector2(w + 80.0, 24.1))
 	return _way
 func _drive(si, dt: float) -> void:
 	_lorry_t -= dt
@@ -374,13 +380,13 @@ func _drive(si, dt: float) -> void:
 	for i in lorries.size():
 		var q: Dictionary = lorries[i]; var top := 9.0; if q.wait > 0.0: top = minf(top, maxf(0.0, (q.stop - q.d) * 1.1))
 		if i > 0: top = minf(top, maxf(0.0, (lorries[i - 1].d - q.d - 7.5) * 1.2))
-		if q.d > c.get_closest_offset(Vector2(-14, 24.1)) and q.d < c.get_closest_offset(Vector2(PW * D.PLOTS + 8.0, 24.1)): top = minf(top, 5.0)
+		if q.d > c.get_closest_offset(Vector2(-14, 24.1)) and q.d < c.get_closest_offset(Vector2(wide() + 8.0, 24.1)): top = minf(top, 5.0)
 		q.v = move_toward(q.v, top, dt * 5.0) if top > q.v else top; q.d += q.v * dt; if q.wait > 0.0 and q.stop - q.d < 0.25: q.wait -= dt
 		var at := c.sample_baked(q.d); var b := c.sample_baked(minf(full, q.d + 1.2)) - c.sample_baked(maxf(0.0, q.d - 1.2)); q.node.position = SITE + Vector3(at.x, 0, at.y); q.node.rotation.y = atan2(b.y, -b.x)
 	while lorries and lorries[0].d >= full - 0.5: lorries[0].node.queue_free(); lorries.pop_front()
 
 # ---------------------------------------------------------------- the map
-static func hexes(reg: String) -> Vector3: var a: Array = D.REGIONS[reg].at; return Vector3((a[0] - 1.75) * 9.4, 0, (a[1] - 2.45) * 9.0)
+static func hexes(reg: String) -> Vector3: var a: Array = (D.REGIONS[reg] if D.REGIONS.has(reg) else D.ABROAD[reg]).at; return Vector3((a[0] - 1.75) * 9.4, 0, (a[1] - 2.45) * 9.0)
 const ROADS := [["zj", "sd"], ["zj", "hb"], ["zj", "gd"], ["sd", "ha"], ["sd", "ne"], ["ha", "hb"], ["ha", "sc"], ["hb", "sc"], ["hb", "gx"], ["gx", "gd"], ["ha", "ne"], ["sc", "gx"]]
 func _make_map() -> void:
 	board = Node3D.new(); board.position = MAP; add_child(board); var n := board; M.part(n, M.box(240, 0.1, 200), Vector3(0, -1.2, 0), M.mat(Color("29353c"), 0.9)); M.part(n, M.box(46, 0.5, 46), Vector3(0, -0.85, 0), Look.wood(Color("8a745c"))); M.part(n, M.box(44.6, 0.52, 44.6), Vector3(0, -0.80, 0), Look.clean(Color("7f98a3"), {"keep": 0.0, "cover": 0.0, "grime": 0.05}))
@@ -391,9 +397,11 @@ func _live_map(dt: float) -> void:
 	if _slow <= 0.0:
 		_slow = 0.6
 		for r in D.REGION_ORDER:
-			var si = farm.site_in(r); var key := str(si.units.map(func(u): return [u.kind, u.plot, u.floors.size(), u.build.is_empty()])) + str(farm.s.plant.label) if si else "none"; key += str(farm.rivals_in(r).map(func(k): return [k, farm.rival(k).at[r]]))
+			var si = farm.site_in(r); var key := str(si.units.map(func(u): return [u.kind, u.plot, u.floors.size(), u.build.is_empty()])) + str([farm.s.plant.label, farm.plots(si)]) if si else "none"; key += str(farm.rivals_in(r).map(func(k): return [k, farm.rival(k).at[r]]))
 			if not tiles.has(r) or tiles[r].key != key: if tiles.has(r): tiles[r].node.queue_free()
 			if not tiles.has(r) or tiles[r].key != key: tiles[r] = {"key": key, "node": _tile(r, si)}
+		for r in D.ABROAD_ORDER: if not tiles.has(r): tiles[r] = {"key": "", "node": _harbour(r)}
+	_sail(dt)
 	# Lorries between the sites
 	var own: Array = ROADS.filter(func(q): return farm.site_in(q[0]) or farm.site_in(q[1])); var many := mini(own.size() * 2, 12)
 	while riders.size() < many: var o := Plant.lorry(farm, "meat" if riders.size() % 2 else "pigs"); o.scale = Vector3.ONE * 0.36; board.add_child(o); riders.append({"node": o, "road": own[riders.size() % own.size()], "t": randf(), "dir": 1.0 if riders.size() % 2 else -1.0})
@@ -414,8 +422,10 @@ func _tile(r: String, si) -> Node3D:
 	for i in 12: var a := rnd.randf() * TAU; var at := Vector3(cos(a), 0, sin(a)) * rnd.randf_range(3.2, 3.7); if at.z < 1.8: M.part(n, M.ball(0.17), at + Vector3(0, 0.20, 0), hill, Vector3.ZERO, Vector3(1, 1.25, 1))
 	if own:
 		M.part(n, M.box(6.0, 0.05, 1.9), Vector3(0, 0.06, 0.55), Look.concrete(Color("d2d0c9"), 0.1)); var white := Look.clean(Color("eceeec")); var glow := M.mat(Color("f4e6b8"), 0.4, 0.9); var band := stripe(); var steel := Look.galv()
+		# With more land the buildings are drawn smaller, so that they still fit on their tile
+		var many: int = farm.plots(si); var small := 4.0 / many; var tile := n; n = Node3D.new(); tile.add_child(n); n.scale = Vector3.ONE * small; n.position = Vector3(0, 0.08, 0.55) * (1.0 - small)
 		for u in si.units:
-			var x: float = -2.25 + u.plot * 1.5
+			var x: float = (u.plot - (many - 1) / 2.0) * 1.5
 			match u.kind:
 				"tower":
 					for i in maxi(1, u.floors.size()): M.part(n, M.box(1.05, 0.26, 1.15 - i * 0.12), Vector3(x, 0.22 + i * 0.30, 0.55 - i * 0.06), white if u.floors else steel); if u.floors: M.part(n, M.box(0.95, 0.13, 0.03), Vector3(x, 0.22 + i * 0.30, 1.135 - i * 0.12), glow)
@@ -423,12 +433,42 @@ func _tile(r: String, si) -> Node3D:
 				"barns": for i in 2: M.part(n, M.box(0.44, 0.20, 1.2), Vector3(x - 0.28 + i * 0.56, 0.18, 0.55), white); M.part(n, M.box(0.48, 0.06, 1.24), Vector3(x - 0.28 + i * 0.56, 0.31, 0.55), steel)
 				"mill": M.part(n, M.box(0.45, 1.1, 0.45), Vector3(x - 0.25, 0.63, 0.5), white); for i in 2: M.part(n, M.tube(0.20, 0.20, 0.8, 16), Vector3(x + 0.2, 0.48, 0.3 + i * 0.45), steel)
 				"abattoir": M.part(n, M.box(1.2, 0.42, 1.0), Vector3(x, 0.29, 0.55), white); M.part(n, M.box(1.22, 0.08, 1.02), Vector3(x, 0.44, 0.55), band)
-				"farmers": var k: int = farm.units_of(si, "farmers").find(u); M.part(n, M.box(0.36, 0.22, 0.28), Vector3(-1.6 + k * 1.05, 0.16, 2.0), Look.clean(Color("d8cdb8"))); var tri := PrismMesh.new(); tri.size = Vector3(0.42, 0.18, 0.34); M.part(n, tri, Vector3(-1.6 + k * 1.05, 0.36, 2.0), Look.clean(Color("8a4a38")))
+				"farmers": var k: int = farm.units_of(si, "farmers").find(u); M.part(tile, M.box(0.36, 0.22, 0.28), Vector3(-1.6 + k * 1.05, 0.16, 2.0), Look.clean(Color("d8cdb8"))); var tri := PrismMesh.new(); tri.size = Vector3(0.42, 0.18, 0.34); M.part(tile, tri, Vector3(-1.6 + k * 1.05, 0.36, 2.0), Look.clean(Color("8a4a38")))
 			if u.build and u.plot >= 0: M.pipe(n, Vector3(x + 0.5, 0, -0.2), Vector3(x + 0.5, 1.6 + u.floors.size() * 0.3, -0.2), 0.03, Look.clean(Color("d59a2a"))); M.pipe(n, Vector3(x + 0.8, 1.5 + u.floors.size() * 0.3, -0.2), Vector3(x - 0.7, 1.5 + u.floors.size() * 0.3, -0.2), 0.03, Look.clean(Color("d59a2a")))
+		Barn._merge(n); n = tile
 		M.pipe(n, Vector3(3.05, 0, 1.2), Vector3(3.05, 1.5, 1.2), 0.03, steel); M.part(n, M.box(0.62, 0.36, 0.03), Vector3(3.37, 1.3, 1.2), band)
 	else: for x in range(-3, 4): M.part(n, M.tube(0.035, 0.035, 0.5, 6), Vector3(x * 0.95, 0.25, 0.2), Look.wood()); M.part(n, M.tube(0.035, 0.035, 0.5, 6), Vector3(x * 0.95, 0.25, 1.9), Look.wood())
 	RivalLook.huts(n, farm, r); Barn._merge(n)
 	return n
+
+## A harbour across the sea: an island with a town, and a pier for the ship with your meat.
+func _harbour(r: String) -> Node3D:
+	var n := Node3D.new(); n.position = hexes(r); board.add_child(n); var rnd := RandomNumberGenerator.new(); rnd.seed = hash(r); var white := Look.clean(Color("dfe3e2"), {"ribs": Vector3(0, 30, 0)}); var grass := Look.surf("grass", Color(0.78, 1.0, 0.70), {"per": 2.0, "keep": 0.0, "grime": 0.0})
+	M.part(n, M.tube(2.15, 2.0, 0.44, 24), Vector3(0, -0.34, 0), Look.surf("soil", Color("a8977c"), {"per": 2.0, "keep": 0.0, "bump": 0.6})); M.part(n, M.tube(2.0, 1.96, 0.08, 24), Vector3(0, -0.10, 0), grass)
+	M.part(n, M.box(1.5, 0.10, 0.5), Vector3(-2.3, -0.24, 0.5), Look.concrete(Color("c9c7c0"), 0.1)); M.pipe(n, Vector3(-2.6, -0.2, 0.35), Vector3(-2.6, 0.7, 0.35), 0.04, Look.clean(Color("d59a2a"))); M.pipe(n, Vector3(-2.2, 0.62, 0.35), Vector3(-3.2, 0.72, 0.35), 0.035, Look.clean(Color("d59a2a")))
+	match r:
+		"hk": for i in 16: var h := rnd.randf_range(0.7, 2.3); M.part(n, M.box(0.24, h, 0.24), Vector3(-0.9 + (i % 4) * 0.52, h / 2.0 - 0.06, -0.95 + (i / 4) * 0.46), white)
+		"sg":
+			for i in 3: M.part(n, M.box(0.30, 1.5, 0.42), Vector3(-0.75 + i * 0.62, 0.68, -0.4), white)
+			M.part(n, M.box(2.1, 0.11, 0.46), Vector3(-0.1, 1.49, -0.4), Look.galv()); for i in 7: var h := rnd.randf_range(0.5, 1.3); M.part(n, M.box(0.22, h, 0.22), Vector3(-0.9 + i * 0.30, h / 2.0 - 0.06, -1.15), white)
+		"jp":
+			M.part(n, M.tube(0.16, 1.25, 1.5, 24), Vector3(0.35, 0.68, -0.55), Look.surf("soil", Color("6f7f8c"), {"per": 1.4, "keep": 0.0, "bump": 0.6})); M.part(n, M.tube(0.17, 0.52, 0.50, 24), Vector3(0.35, 1.20, -0.55), Look.clean(Color("f6f7f7")))
+			for i in 4: M.part(n, M.box(0.42 - i * 0.05, 0.16, 0.42 - i * 0.05), Vector3(-1.0, 0.04 + i * 0.28, 0.5), Look.clean(Color("a3475a"))); M.part(n, M.box(0.66 - i * 0.07, 0.05, 0.66 - i * 0.07), Vector3(-1.0, 0.15 + i * 0.28, 0.5), Look.galv())
+	for i in 7: var a := rnd.randf() * TAU; M.part(n, M.ball(0.15), Vector3(cos(a), 0, sin(a)) * 1.6 + Vector3(0, 0.02, 0), Look.surf("grass", Color(0.55, 0.78, 0.52), {"per": 1.0, "bump": 1.4, "grime": 0.0}))
+	Barn._merge(n); return n
+## One ship for every market that buys from you. It stays in the harbour while that market is closed.
+func _sail(dt: float) -> void:
+	for r in D.ABROAD_ORDER:
+		if not farm.sells_to(r): continue
+		var q: Dictionary = tiles.get(r, {}); if q.is_empty(): continue
+		if not q.has("ship"): var made := _ship(); board.add_child(made); q.ship = made; q.t = randf()
+		var from := hexes("zj" if r == "jp" else "gd"); var to := hexes(r); var d := (to - from).normalized(); from += d * (HEX + 0.5); to -= d * 2.6; var side := Vector3(-d.z, 0, d.x)
+		if farm.shut_for(r) <= 0.0 or q.t > 0.03: q.t = fposmod(q.t + dt * 0.055, 1.0)
+		var u: float = 1.0 - absf(1.0 - q.t * 2.0); var back: bool = q.t > 0.5; q.ship.position = from.lerp(to, u) + side * sin(u * PI) * (0.7 if back else -0.7) + Vector3(0, -0.42 + sin(_t * 1.6) * 0.02, 0); q.ship.rotation.y = lerp_angle(q.ship.rotation.y, atan2(d.z, -d.x) + (PI if back else 0.0), minf(1.0, dt * 3.0))
+func _ship() -> Node3D:
+	var n := Node3D.new(); M.part(n, M.box(1.7, 0.24, 0.52), Vector3.ZERO, Look.clean(Color("35505f"))); M.part(n, M.box(1.72, 0.06, 0.54), Vector3(0, 0.13, 0), Look.clean(Color("eceeec"))); M.part(n, M.box(0.30, 0.42, 0.42), Vector3(0.62, 0.36, 0), Look.clean(Color("f4f5f2")))
+	for i in 3: for k in 2: M.part(n, M.box(0.34, 0.17, 0.20), Vector3(-0.60 + i * 0.38, 0.25, -0.11 + k * 0.22), stripe() if (i + k) % 2 else Look.clean(Color("f4f5f2")))
+	Barn._merge(n); return n
 
 # ---------------------------------------------------------------- what you can hear
 func hum() -> float: return 0.0 if units.is_empty() else 0.13
@@ -448,6 +488,7 @@ func pick(from: Vector3, dir: Vector3) -> Dictionary:
 		if dir.y >= 0.0: return {}
 		var at := from + dir * (-from.y / dir.y) - MAP; var top := ""; var best := HEX * 0.98
 		for r in D.REGION_ORDER: var d := Vector2(at.x, at.z).distance_to(Vector2(hexes(r).x, hexes(r).z)); if d < best: best = d; top = r
+		for r in D.ABROAD_ORDER: if Vector2(at.x, at.z).distance_to(Vector2(hexes(r).x, hexes(r).z)) < 2.3: return {"abroad": r}
 		return {"region": top} if top else {}
 	var si = farm.site(sid); var out := {}; var near := 1.0e9; if si == null: return out
 	for u in si.units:
@@ -458,7 +499,7 @@ func pick(from: Vector3, dir: Vector3) -> Dictionary:
 			if hit != null and from.distance_to(hit) < near: near = from.distance_to(hit); out = {"unit": u.id, "floor": clampi(int((hit.x - o.x) / 9.9), 0, 1) if u.kind == "barns" else i}
 	if out.is_empty() and dir.y < 0.0:
 		var g := from + dir * (-from.y / dir.y) - SITE
-		if g.z > BACK and g.z < FRONT and g.x > 0.0 and g.x < PW * D.PLOTS: out = {"plot": int(g.x / PW)}
+		if g.z > BACK and g.z < FRONT and g.x > 0.0 and g.x < wide(): out = {"plot": int(g.x / PW)}
 		elif g.x < -1.0 and g.x > -18.0 and g.z > 0.0 and g.z < 21.0: out = {"office": true}
 	return out
 ## Where the sign of a building floats.

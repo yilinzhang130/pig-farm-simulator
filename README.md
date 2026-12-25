@@ -56,11 +56,12 @@ Click a sign over a pen to have that job done first. Pick anyone up with the mou
 | W A S D, or drag the land | Move the view |
 | Mouse wheel | Zoom |
 | Q, E | Turn the view |
-| R | Turn a gate while building |
+| R | Turn a gate while building, or a building while you move it |
+| G | Put the gate on another side while moving or resizing a building |
 | Shift | Build another |
 | Space | Pause |
 
-Not sure what to build? Open **Plan**. Too much to do? Open **Autopilot**.
+Not sure what to do? The card **What can I do now?** always shows the next step, its cost and the wait. Too much to do? Open **Autopilot**.
 
 ## Good to know
 

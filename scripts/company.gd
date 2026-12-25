@@ -37,7 +37,7 @@ func co_breed(b: String) -> Dictionary: return D.CROSS if b == "cross" else D.BR
 ## A company fills whole buildings, so it keeps full-size breeds only.
 func co_breeds() -> Array: return D.BREED_ORDER.filter(func(b): return D.BREEDS[b].get("size", 1.0) >= 0.8) + (["cross"] if s.tech.has("genes") else [])
 func free_plot(si) -> int:
-	for i in D.PLOTS: if not si.units.any(func(u): return u.plot == i): return i
+	for i in plots(si): if not si.units.any(func(u): return u.plot == i): return i
 	return -1
 func site_name(si) -> String: return D.REGIONS[si.reg].name
 func unit_name(si, u) -> String:
@@ -210,14 +210,20 @@ func grow_secs(si, kind: String, quality := -1.0) -> float:
 func cycle_secs(si, kind: String, quality := -1.0) -> float: return D.CO.fill + grow_secs(si, kind, quality) + D.CO.ship + D.CO.wash
 func co_market() -> float: return s.market.price * D.CO.lot * market_push()
 ## Rival companies change these, see rivals.gd
-func region_want(reg: String) -> float: return D.REGIONS[reg].want
+## More land and other countries, see reach.gd
+func plots(_si) -> int: return D.PLOTS
+func buyers_in(r: String) -> Dictionary: return D.REGIONS[r]
+func outlets(_si) -> Array: return D.REGION_ORDER
+func meat_road(home: String, r: String) -> float: return 0.0 if r == home else D.CO.road
+func _meat_sent(_to: String, _n: float) -> void: pass
+func region_want(reg: String) -> float: return buyers_in(reg).want
 func land_cost(reg: String) -> int: return D.REGIONS[reg].land
 func price_push(_reg: String) -> float: return 1.0
 func market_push() -> float: return 1.0
 func fill_share() -> float: return 1.0
 func _extra(_n: float, _brings: float) -> float: return 0.0
 func full_market(reg: String, load: float) -> float: var want: float = region_want(reg) * (1.0 + 0.15 * dept("sales")); return clampf(D.GLUT.rate * (load / want - D.GLUT.from), 0.0, D.GLUT.most)
-func reg_price(reg: String, load: float, market := -1.0) -> float: return (market if market > 0.0 else co_market()) * D.REGIONS[reg].price * (1.0 + 0.01 * dept("sales")) * (1.0 - full_market(reg, load)) * price_push(reg)
+func reg_price(reg: String, load: float, market := -1.0) -> float: return (market if market > 0.0 else co_market()) * buyers_in(reg).price * (1.0 + 0.01 * dept("sales")) * (1.0 - full_market(reg, load)) * price_push(reg)
 ## The costs of raising one pig on this site, part by part.
 func pig_costs(si, kind: String, own: float, mill: bool) -> Dictionary:
 	var q := co_breed(si.breed); var buy := 1.0 - 0.03 * dept("buy"); var L: float = D.CO.to - D.CO.from
@@ -248,10 +254,10 @@ func co_sums(shape: Dictionary, steady := true) -> Dictionary:
 	# Meat goes wherever it brings the most, a lorry at a time.
 	var meat := []
 	for i in shape.sites.size():
-		var left: float = rates[i][2]; var got := 0.0; var home: String = shape.sites[i].reg
+		var left: float = rates[i][2]; var got := 0.0; var home: String = shape.sites[i].reg; var ways := outlets(shape.sites[i].si) if left > 1.0 else []
 		while left > 1.0:
 			var part := minf(left, 350.0); var top := ""; var best := -1.0
-			for r in D.REGIONS: var p: float = reg_price(r, loads.get(r, 0.0) + part) * D.CO.to - (D.CO.road if r != home else 0.0); if p > best: best = p; top = r
+			for r in ways: var p: float = reg_price(r, loads.get(r, 0.0) + part) * D.CO.to - meat_road(home, r); if p > best: best = p; top = r
 			loads[top] = loads.get(top, 0.0) + part; got += part * best; left -= part
 			meat.append([i, top, part])
 		rates[i].append(got)
@@ -267,7 +273,7 @@ func co_sums(shape: Dictionary, steady := true) -> Dictionary:
 func one_pig(si, kind := "tower") -> Dictionary:
 	var out := pig_costs(si, kind, _sums.get("own", 0.0), not ready_units(si, "mill").is_empty()); var worth: float = 1.0 + (co_breed(si.breed).meat - 1.0) * 0.5
 	var way := ways_out(si); var cut: float = way.cut; var best: String = way.to; out = {"costs": out, "live": reg_price(si.reg, _loads.get(si.reg, 0.0)) * D.CO.to * worth}
-	out.brings = out.live if cut <= 0.0 else lerpf(out.live, reg_price(best, _loads.get(best, 0.0)) * D.CO.to * worth + D.CO.meat + D.CO.fame * s.plant.fame - (D.CO.road if best != si.reg else 0.0), cut); out.net = out.brings - _add_up(out.costs); return out
+	out.brings = out.live if cut <= 0.0 else lerpf(out.live, reg_price(best, _loads.get(best, 0.0)) * D.CO.to * worth + D.CO.meat + D.CO.fame * s.plant.fame - meat_road(si.reg, best), cut); out.net = out.brings - _add_up(out.costs); return out
 ## Which share of this site's pigs its own meat plant takes, and the region most of that meat goes to.
 func ways_out(si) -> Dictionary:
 	if ready_units(si, "abattoir").is_empty(): return {"cut": 0.0, "to": si.reg}
@@ -341,7 +347,7 @@ func _ship_floor(si, u, f: Dictionary) -> void:
 	if c.ahead:
 		var fixed: float = minf(n, c.ahead.left); market = lerpf(market, c.ahead.price * D.CO.lot, fixed / n); c.ahead.left -= fixed
 	var cut: float = way.cut; var to: String = way.to; var live := reg_price(si.reg, _loads.get(si.reg, 0.0), market) * worth; var brings := live
-	if cut > 0.0: brings = lerpf(live, reg_price(to, _loads.get(to, 0.0), market) * worth + D.CO.meat + D.CO.fame * s.plant.fame - (D.CO.road if to != si.reg else 0.0), cut)
+	if cut > 0.0: brings = lerpf(live, reg_price(to, _loads.get(to, 0.0), market) * worth + D.CO.meat + D.CO.fame * s.plant.fame - meat_road(si.reg, to), cut); _meat_sent(to, n * cut)
 	var q := pig_costs(si, u.kind, _sums.get("own", 0.0), not ready_units(si, "mill").is_empty()); q.feed *= group_feed(si, f); if f.get("half", false): q.piglet += 75.0; q.feed *= 0.45
 	var spent: float = (n + f.lost) * (q.piglet + q.care) + (n + f.lost * 0.5) * q.feed + n * (q.haul + q.fee); var got := n * brings + _extra(n, brings) + _order_extra(si, u, f, n, brings); _co_in(got); _co_out(spent); si["in"] += got; si.out += spent
 	c.n.sold += int(n); c.n.groups += 1; c.now.pigs += n; f.groups += 1; f.st = "wash"; f.t = 0.0; f.n = 0.0; f.lost = 0.0; f.ill = {}

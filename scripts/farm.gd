@@ -36,6 +36,7 @@ func goal_parts() -> Array:
 	if g.has("staff"): out.append(["staff", employees() / float(g.staff), g.staff])
 	if g.has("regions"): out.append(["regions", s.co.sites.size() / float(g.regions), g.regions])
 	if g.has("rank"): out.append(["rank", my_pigs() / float(top_rival()) if my_place() > g.rank else 1.0, g.rank])
+	if g.has("abroad"): out.append(["abroad", s.co.abroad.size() / float(g.abroad), g.abroad])
 	if g.has("cosold"): out.append(["cosold", s.co.n.sold / float(g.cosold), g.cosold])
 	if g.get("tech", 0): out.append(["tech", s.tech.size() / float(g.tech), g.tech])
 	if g.get("deals", 0): out.append(["deals", s.deals_done / float(g.deals), g.deals])

@@ -154,7 +154,7 @@ func _camera(dt: float) -> void:
 	match firm.place:
 		"site":
 			var room: AABB = firm.floor_box()
-			if room.size == Vector3.ZERO: focus = Vector3(clampf(focus.x, -16, 86), 0, clampf(focus.z, Firm.SITE.z, Firm.SITE.z + 38.0)); far = clampf(far, 14.0, 128.0)
+			if room.size == Vector3.ZERO: focus = Vector3(clampf(focus.x, -16, firm.wide() + 2.0), 0, clampf(focus.z, Firm.SITE.z, Firm.SITE.z + 38.0)); far = clampf(far, 14.0, 128.0)
 			elif far > 30.0: ui.step_out()
 			else: focus = Vector3(clampf(focus.x, room.position.x, room.end.x), room.position.y + 0.55, clampf(focus.z, room.position.z, room.end.z)); far = clampf(far, 6.5, 31.0)
 		"map": focus = Vector3(clampf(focus.x, -18, 18), 0, clampf(focus.z, Firm.MAP.z - 18.0, Firm.MAP.z + 18.0)); far = clampf(far, 26.0, 104.0)
@@ -516,6 +516,7 @@ func _release(m: Vector2) -> void:
 func _pick_firm(q: Dictionary) -> void:
 	if q.is_empty(): ui.close(); return
 	sound.play("click")
+	if q.has("abroad"): ui.open_orders(); return
 	if q.has("region"): ui.open_region_card(q.region)
 	elif firm.inside: ui.close()
 	elif q.has("unit"): ui.open_unit(firm.sid, q.unit)
@@ -784,6 +785,8 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"ring_done": sound.play("coin" if d.cash else "chime", -3.0); ui.note(d.text + (T(". +%s") % ui.cash(d.cash) if d.cash else ""))
 		"ring_over": ui.note(T("All the fans are on again"))
 		"refit": ui.note(T("%s has its new place") % d.name if d.bigger == 0 else T("%s is bigger now") % d.name if d.bigger > 0 else T("%s is smaller now") % d.name)
+		"co_field": sound.play("chime"); ui.note(T("The field next to your site in %s is yours. Room for two more buildings") % d.name)
+		"co_abroad": sound.play("chime"); ui.note(T("%s buys your pork from today") % d.name)
 		"co_moved": sound.play("lift"); ui.note(T("The two buildings changed places") if d.swap else T("%s walks to its new plot") % d.name)
 		"co_floor_off": sound.play("hammer"); ui.note(T("%s has one floor less") % d.name)
 		"home":

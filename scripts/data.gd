@@ -319,6 +319,8 @@ static var CO_GOALS := [
 	{"name": "Run a company of a thousand", "done": "A thousand people work for you", "staff": 1000, "regions": 3, "cosold": 60000, "gift": 400000},
 	{"name": "Build an empire", "done": "You feed a country", "staff": 2000, "regions": 8, "cosold": 300000, "gift": 1000000},
 	{"name": "Be number one", "done": "Nobody in the country raises more pigs than you", "rank": 1, "gift": 0},
+	{"name": "Sell across the sea", "done": "People across the sea eat your pork", "abroad": 3, "gift": 2000000},
+	{"name": "A million pigs", "done": "A million pigs have left your sites", "cosold": 1000000, "gift": 0},
 ]
 static var GOALS := [
 	{"name": "Earn your farm licence", "done": "You earned your farm licence", "worth": 30000, "sold": 40, "rep": 60, "tech": 0, "deals": 0, "gift": 0},
@@ -705,7 +707,20 @@ static var HQ := [
 	{"name": "Head office", "cost": 180000, "sites": 4, "staff": 80},
 	{"name": "Headquarters", "cost": 900000, "sites": 8, "staff": 240},
 ]
+const KEEP := {"pigs": 1.2, "later": 0.7}      # what the next-step card leaves in the purse: minutes of feed and wages, and a part of what autopilot keeps back
 const PLOTS := 4                 # building plots on one site
+## The field beside a site: two more plots each time, for this many times the price of the first land. Estimates.
+const NEXT_DOOR := {"plots": 2, "cost": [15, 50]}
+## Pork across the sea. Hong Kong and Macau are the main buyers of Chinese pork (OEC, 2022). Singapore takes raw pork only from places free of
+## swine fever (Singapore Food Agency). Japan has rules for heated pork from China (Ministry of Agriculture, Animal Quarantine Service), and heat
+## kills the virus. How much each one buys, the prices, the costs and the ten minutes are estimates.
+const FEVER_FREE := 600.0
+const ABROAD_ORDER := ["hk", "sg", "jp"]
+static var ABROAD := {
+	"hk": {"name": "Hong Kong and Macau", "price": 1.11, "want": 1100.0, "road": 14.0, "cost": 1500000, "plants": 1, "vet": 1, "shut": "site", "at": [2.95, 4.55], "text": "Close by, and hungry for fresh pork every morning.", "rule": "After swine fever, only the site that had it has to wait ten minutes."},
+	"sg": {"name": "Singapore", "price": 1.20, "want": 600.0, "road": 20.0, "cost": 6000000, "plants": 2, "vet": 2, "shut": "all", "at": [3.72, 4.30], "text": "Pays well, and looks at every paper twice.", "rule": "Swine fever on any of your sites closes this market for ten minutes."},
+	"jp": {"name": "Japan", "price": 1.36, "want": 800.0, "road": 46.0, "cost": 15000000, "plants": 3, "vet": 3, "shut": "", "at": [3.90, 2.30], "text": "Buys cooked pork only. Cooking costs more, and brings more.", "rule": "Heat kills the virus, so this market stays open whatever happens."},
+}
 const FARMERS_MOST := 4          # groups of contract farmers in one region
 const UNIT_ORDER := ["tower", "barns", "mill", "abattoir", "farmers"]
 static var UNITS := {

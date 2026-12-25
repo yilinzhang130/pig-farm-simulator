@@ -18,11 +18,12 @@ func best_moves() -> Array:
 	return _best
 
 # ---------------------------------------------------------------- what can I do now?
+func _by_itself(farm) -> bool: return farm.s.auto.company if farm.home_run() else farm.s.auto.all
 ## Always on screen: the best next step, what it costs, and how long until you can pay for it.
 func _draw_next() -> void:
 	var farm = main.farm; var list := best_moves(); var m: Dictionary = {}; for q in list: if q.id != "ring" and q.no == "": m = q; break
 	var small: bool = _alert.visible or _order.visible; var n := list.filter(func(q): return q.can).size()
-	var k := "%s %s %s %s %d %s %s %s" % [m.get("id", ""), m.get("title", ""), m.get("cost", 0), m.get("can", false), n, small, m.get("gain", ""), farm.s.auto.all]
+	var k := "%s %s %s %s %d %s %s %s" % [m.get("id", ""), m.get("title", ""), m.get("cost", 0), m.get("can", false), n, small, m.get("gain", ""), _by_itself(farm)]
 	if _next.get_meta("k", "") != k:
 		_next.set_meta("k", k); for c in _next.get_children(): _next.remove_child(c); c.queue_free()
 		var v := col(3); _next.add_child(v); v.add_child(text(T("What can I do now?"), 13, DIM, true))
@@ -31,7 +32,7 @@ func _draw_next() -> void:
 			if m.gain: v.add_child(text(m.gain, 14, GREEN, true, true))
 			if not small: var b := text(m.why, 13, DIM, false, true); b.custom_minimum_size.x = 272; v.add_child(b)
 		else: v.add_child(text(T("Everything is running. Enjoy the view."), 14, DIM, false, true))
-		if farm.s.auto.all: v.add_child(text(T("Autopilot takes care of it. You can always do it first."), 13, GREEN, false, true))
+		if _by_itself(farm): v.add_child(text(T("Autopilot takes care of it. You can always do it first."), 13, GREEN, false, true))
 		var h := row(6); v.add_child(h); if m: h.add_child(_move_button(m, 13))
 		h.add_child(button(T("%d choices") % n if n > 1 else T("All choices"), open_grow.bind("now"), "soft", 13)); _next.reset_size.call_deferred()
 	if _next.has_meta("tick") and is_instance_valid(_next.get_meta("b", null)): _next.get_meta("tick").call()
@@ -60,6 +61,7 @@ func _go_to(m: Dictionary) -> void:
 		"money": open_money()
 		"tech": open_tech()
 		"plan": open_plan()
+		"people": open_people()
 		"mate":
 			for p in main.farm.s.pigs: if p.kind == "sow" and p.st == "ready" and p.order.is_empty() and p.ill == "" and not p.away:
 				var r = main.farm.room(p.room); if r and r.kind == "breed": open_group(r.id); return

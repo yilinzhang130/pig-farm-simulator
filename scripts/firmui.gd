@@ -99,7 +99,7 @@ func _company_tab(farm, c: Dictionary) -> void:
 	super(farm, c); if _ctab == "money": add(button(T("The accounts of farm and company"), open_money, "soft", 13))
 func _company_key() -> String:
 	var k := super(); var farm = main.farm; if not farm.s.co.own or typing(): return k
-	if _ctab == "orders": return k + str([farm.s.co.orders.open.map(func(o): return [o.id, farm.order_groups(o).ok]), farm.s.co.orders.mine.map(func(o): return o.id)])
+	if _ctab == "orders": return k + str(D.ABROAD_ORDER.map(func(r): return [farm.sells_to(r), farm.abroad_needs(r)])) + str([farm.s.co.orders.open.map(func(o): return [o.id, farm.order_groups(o).ok]), farm.s.co.orders.mine.map(func(o): return o.id)])
 	return k + (str(best_moves().map(func(m): return [m.id, m.title, m.can])) + str(farm.home_run()) if _ctab == "now" else "")
 func _company_today(farm, c: Dictionary) -> void:
 	for si in c.sites: _alarms(farm, si, true)
@@ -125,6 +125,7 @@ func _orders(farm, c: Dictionary) -> void:
 	head(T("New orders")); if o.open.is_empty(): say(T("Nobody is asking for anything right now. The next order comes within two minutes.") if c.n.groups else T("Orders come once you have sold your first group of 1,000."), DIM, 14)
 	for q in o.open: _order_card(farm, q)
 	if o.n.done + o.n.missed: say(T("So far: %d order%s filled for %s extra, and %d missed.") % [o.n.done, "" if o.n.done == 1 else T("s"), cash(o.n.plus), o.n.missed], DIM, 13)
+	_across(farm)
 	head(T("Autopilot")); say(T("With autopilot, your sales team takes every order you can fill, after a short wait."), DIM, 13)
 func _from_where(farm, w: Dictionary) -> String:
 	var by := {}; for q in w.list: var n: String = farm.site_name(q.si); by[n] = by.get(n, 0) + 1
@@ -134,6 +135,30 @@ func _order_card(farm, q: Dictionary) -> void:
 	v.add_child(text(T("%.1f%% above the market, about %s extra") % [q.plus * 100.0, cash(farm.order_worth(q))], 14, GREEN, true, true)); var l := text("", 13, DIM, false, true); v.add_child(l)
 	_live.append(func(): var z: Dictionary = farm.order_groups(q); l.text = T("Within %s. You can do it in %s: %s.") % [clock(q.left), clock(z.secs), _from_where(farm, z)] if z.ok else T("Within %s. You do not have enough pigs for it in time.") % clock(q.left); l.add_theme_color_override("font_color", DIM if z.ok else Color("8a5520")))
 	var h := row(6); v.add_child(h); var b := button(T("Take it"), func(): if ok(farm.take_order(q.id), "chime"): _again_soon(); _last = "", "main" if w.ok else "soft", 14); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b); h.add_child(button(T("No, thank you"), func(): farm.no_order(q.id); _again_soon(); _last = "", "soft", 13)); _live.append(func(): b.disabled = farm.why_not_order(q.id) != "")
+
+# ---------------------------------------------------------------- more land, and pork across the sea
+## The field next to a site: two more plots, on offer once the land you have is full.
+func _more_land(farm, si, free: int) -> void:
+	var why: String = farm.why_not_field(si.id); if free > 0: return
+	var k := card(LEAF); var v := col(4); k.add_child(v); add(k); v.add_child(text(T("The field next door"), 16, INK, true, true))
+	if why and why != T("Not enough money"): v.add_child(text(why + T("."), 13, DIM, false, true)); return
+	v.add_child(text(T("Room for two more buildings. Neighbours of a big company ask a high price."), 13, DIM, false, true)); var b := button(T("Buy it, %s") % cash(farm.field_cost(si)), func(): if ok(farm.buy_field(si.id), "chime"): _again_soon(); _last = "", "main", 14); v.add_child(b); _live.append(func(): b.disabled = farm.why_not_field(si.id) != "")
+func _across(farm) -> void:
+	head(T("Across the sea")); say(T("Your own regions fill up. These markets buy pork too, and each has its own rule about swine fever."), DIM, 13)
+	for r in D.ABROAD_ORDER:
+		var q: Dictionary = D.ABROAD[r]; var on: bool = farm.sells_to(r); var k := card(LEAF if on else SOFT); var v := col(4); k.add_child(v); add(k); v.add_child(text(q.name, 16, INK, true, true)); v.add_child(text(T("Pays %d%% more than Zhejiang. %s") % [roundi((q.price - 1.0) * 100.0), q.text], 14, INK, false, true)); v.add_child(text(q.rule, 13, DIM, false, true))
+		if on: var l := text("", 14, GREEN, true, true); v.add_child(l); _live.append(func(): l.text = _abroad_state(farm, r); l.add_theme_color_override("font_color", GREEN if farm.shut_for(r) <= 0.0 else Color("8a5520"))); continue
+		for n in farm.abroad_needs(r): var h := row(8); v.add_child(h); var ic := Icon.new("tick" if n.ok else "dot", 17, GREEN if n.ok else DIM); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ic); h.add_child(text(n.text + ("" if n.ok or n.now == 0 else T(" (now %d)") % n.now), 14, DIM if n.ok else INK, not n.ok, true))
+		var b := button(T("Start selling there, %s") % cash(q.cost), func(): if ok(farm.open_abroad(r), "chime"): _again_soon(); _last = "", "main", 14); v.add_child(b); _live.append(func(): b.disabled = farm.why_not_abroad(r) != "")
+func _sea_signs(farm, f, want: Dictionary) -> void:
+	for r in D.ABROAD_ORDER:
+		var q: Dictionary = D.ABROAD[r]; var on: bool = farm.sells_to(r); var shut: float = farm.shut_for(r) if on else 0.0; var at: Vector3 = f.MAP + f.hexes(r) + Vector3(0, 0.6, 1.9)
+		var words: String = T("%s: closed, %s") % [q.name, clock(shut)] if shut > 0.0 and shut < D.FEVER_FREE else T("%s: closed") % q.name if shut > 0.0 else T("%s: %s a minute") % [q.name, num(farm._loads.get(r, 0.0))] if on else T("%s: %s") % [q.name, cash(q.cost)]
+		want[r] = ["isolate" if shut > 0.0 else "company" if on else "money", words, Color("d5705c") if shut > 0.0 else Color("97bd98") if on else Color("e3ae45") if farm.why_not_abroad(r) == "" else Color("c9d2d8"), at, open_orders, q.rule]
+func _abroad_state(farm, r: String) -> String:
+	var shut: float = farm.shut_for(r); if shut > 0.0: return T("Closed: anybody can walk into your sites") if farm.s.co.rules.entry == "open" else T("Closed after swine fever. It opens again in %s") % clock(shut)
+	var out: String = T("%s pigs a minute go there now, %s so far.") % [num(farm._loads.get(r, 0.0)), num(farm.s.co.sent.get(r, 0.0))]; var wait: Array = farm.s.co.sites.filter(func(si): return farm.shut_for(r, si) > 0.0)
+	return out + (T(" %s has to wait after swine fever.") % farm.site_name(wait[0]) if wait else "")
 
 # ---------------------------------------------------------------- a building moves, grows or shrinks
 func _shape_row(id: int) -> void:
@@ -152,11 +177,12 @@ func open_build() -> void:
 func _unit_shape(sid: int, uid: int) -> void:
 	var farm = main.farm; var si = farm.site(sid); var u = farm.unit(si, uid) if si else null; if u == null or u.plot < 0: return
 	head(T("Move it to another plot")); var h := row(6); add(h)
-	for p in D.PLOTS:
+	for p in farm.plots(si):
+		if p > 0 and p % 4 == 0: h = row(6); add(h)
 		var o = farm._on_plot(si, p); var b := button(T("Plot %d") % (p + 1), func(): if ok(farm.move_unit(sid, uid, p), "build"): _last = "", "on" if p == u.plot else "soft", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
 		b.tooltip_text = lines(T("It stands here now") if p == u.plot else (T("Free. Moving costs %s") if o == null else T("The two buildings change places, for %s")) % cash(farm.unit_move_cost(sid, uid, p))); if p != u.plot: _live.append(func(): b.disabled = farm.why_not_move_unit(sid, uid, p) != "")
 	var free := 0; var taken := 0
-	for p in D.PLOTS:
+	for p in farm.plots(si):
 		if p == u.plot: continue
 		if farm._on_plot(si, p) == null: free = farm.unit_move_cost(sid, uid, p)
 		else: taken = maxi(taken, farm.unit_move_cost(sid, uid, p))
