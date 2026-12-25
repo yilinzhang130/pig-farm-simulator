@@ -320,3 +320,13 @@ func newills() -> void:
 	f.quiet = false; f.expose("flu"); f.s.epi.fmd = {}; f._say("fmd_near", {"where": "Willow Creek", "bill": f.shot_bill("fmd")}); f._say("kept_out", {"ill": "ped", "by": "wheel"}); await rest(0.8); await snap("n3_news"); main.ui.open_vet(); await rest(0.6); await snap("n4_plan"); main.ui.close()
 	for n in main.ui._notes.get_children(): n.queue_free()
 	f._catch(l[0], "fmd"); await rest(0.6); await snap("n5_law"); main.ui._clear(); main.ui.health_view(true); await rest(0.8); await snap("n6_menu"); f.report_fmd(); await rest(1.0); await snap("n7_after"); main.ui.open_room(g[1].id); g[1].pests = 0.7; await rest(1.0); await snap("n8_worms"); get_tree().quit()
+## Feed: the menu from top to bottom, the news, and the man with the kitchen scraps.
+func feed() -> void:
+	busy(); var f = main.farm; f.quiet = false; f.s.auto.mix = false; f.s.epi.next = 1.0e9; f.s.epi.fmd_t = 1.0e9; f.s.auto.feed = false; when(60.0, "clear"); look(12, 13, 30.0)
+	for i in 70: f._tick_prices(6.0)
+	f.s.food.price.soy = 32.0; f.s.food.price.wheat = 9.8; f._reprice(); f.luck.seed = 4; f.s.food.news_t = 1.0e9; main.ui.open_supplies(); await rest(0.6); await snap("p1_top")
+	for i in 3: main.ui._scroll.scroll_vertical = 620 * (i + 1); await rest(0.3); await snap("p%d_feed" % (i + 2))
+	f._say("feed_news", {"i": 0, "k": "soy", "up": true}); f.s.food.offer = {"left": 30.0}; f._say("scraps", {"n": 40, "cost": 200}); await rest(0.5); main.ui._scroll.scroll_vertical = 0; await rest(0.3); await snap("p5_news")
+	f.fix_price(); f.s.food.mill = true; main.ui.open_vet(); await rest(0.4); await snap("p6_chest"); main.ui.open_supplies(); await rest(0.3); main.ui._scroll.scroll_vertical = 1500; await rest(0.3); await snap("p7_deal"); f._say("scraps_found", {"fine": 200}); await rest(0.4); await snap("p8_found"); main.ui._clear(); main.ui.close()
+	var st: Dictionary = f.rooms_of("feed")[0]; f.s.food.mill = false; f.upgrade(st.id); for i in 60: f.s.pigs.append(f._make_pig("pig", "meishan", 0, 100.0)); f.s.pigs[-1].away = false
+	print("mill: ", f.buy_feed_mill()); look(st.x + st.w / 2.0, st.y + st.h / 2.0, 11.0); await rest(1.0); await snap("p9_mill"); get_tree().quit()

@@ -56,7 +56,7 @@ static var BEGAN := {
 	"muck": "It began in the muck on the floor.", "crowd": "It began in a crowded pen.", "carrier": "A pig that looked healthy carried it.", "soil": "It lives in soil and in healthy pigs, and began by itself.",
 	"wean": "Rich feed soon after weaning set it off.", "cut": "Germs got into a wound.", "outside": "It came in from outside the farm.",
 	"feed": "It came with the feed lorry.", "pigs": "It came with pigs you bought.", "market": "It came with the lorry that fetches pigs.", "plant": "It came back with the lorry from your factory.",
-	"stray": "A runaway pig brought it home.", "visitor": "A visitor brought it in.", "lorry": "It came on the wheels of a lorry.", "cough": "A helper with the flu gave it to the pigs.", "air": "It came on the wind.", "boar": "A wild boar brought it to the fence.", "old": "It was already here.",
+	"stray": "A runaway pig brought it home.", "visitor": "A visitor brought it in.", "lorry": "It came on the wheels of a lorry.", "cough": "A helper with the flu gave it to the pigs.", "air": "It came on the wind.", "boar": "A wild boar brought it to the fence.", "old": "It was already here.", "scraps": "It came in the kitchen scraps you bought.",
 }
 ## What would have stopped it. The rules decide which of these fit an outbreak.
 static var CURB := {
@@ -65,5 +65,6 @@ static var CURB := {
 	"soon": ["Medicine sooner", "The first pig was ill for %s. All that time it could pass it on."], "wheel": ["A lorry wash", "It came in on a lorry."], "fence": ["A pig-proof fence", "It came in from outside the fence."],
 	"boots": ["Boot baths at every gate", "Boots carried it from pen to pen."], "quarantine": ["Quarantine", "It came in with new pigs."], "gate": ["A closed gate", "In an outbreak, nobody new should come in."],
 	"home": ["Helpers with a cough stay at home", "People give flu to pigs, and get it back from them."], "shut": ["Closing the birth barn at the first case", "It went from litter to litter on boots and tools."], "report": ["Reporting it the same day", "Every hour it is on the farm, the wind takes it further."],
-	"shot_pcv": ["The circovirus jab", "One jab for every piglet is enough for life."], "shot_ped": ["Vaccinated mothers", "Their milk protects most of the piglets."], "shot_fmd": ["The foot-and-mouth vaccine", "A herd that has it gives the virus nowhere to go."],
+	"shot_pcv": ["The circovirus jab", "One jab for every piglet is enough for life."], "shot_ped": ["Vaccinated mothers", "Their milk protects most of the piglets."], "scraps": ["No kitchen scraps", "Pork in them can carry the virus. That is why feeding them is banned."],
+	"shot_fmd": ["The foot-and-mouth vaccine", "A herd that has it gives the virus nowhere to go."],
 }

@@ -221,7 +221,6 @@ func _contact(way: String, ids := []) -> void:
 	var risk: float = D.CONTACT[way]
 	if way in ["feed", "market"] and has_guard("wheel"): risk *= 0.15
 	if way == "pigs" and has_guard("wheel"): risk *= 0.5         # washing the lorry does nothing for what the pigs carry inside
-	if way == "feed" and s.supplier == "scraps": risk *= 1.8     # feeding scraps is one of the ways the real disease travels
 	if way == "stray" and fenced(): risk *= 0.3
 	if rng.randf() >= risk: return
 	if way == "pigs" and ids: var p = pig(ids[rng.randi() % ids.size()]); if p: _infect(p); return

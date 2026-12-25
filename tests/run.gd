@@ -43,9 +43,9 @@ func t_growth() -> void:
 		var f = farm(7 + n); var r = pen(f); f.buy_pigs("large_white", false, 1, r.id); run(f, 12.0)
 		var p = f.s.pigs[0]; p.age = 0.0; p.growth = 1.0; p.safe = 1.0e9; p.temper = "shy"; p.hunger = 0.0
 		var t := 0.0
-		while f.weight(p) < D.READY_KG and t < 1500.0: r.trough = 20.0; f.s.muck.clear(); f.tick(1.0); t += 1.0
+		while f.weight(p) < D.READY_KG and t < 1500.0: r.trough = 20.0; r.pests = 0.0; f.s.muck.clear(); f.tick(1.0); t += 1.0
 		took.append(int(t))
-	took.sort(); ok(took[2] > 740 and took[2] < 900, "a piglet takes 12 to 15 minutes (%s s)" % str(took))
+	took.sort(); ok(took[2] > 740 and took[2] < 900, "a piglet takes 12 to 15 minutes on plain feed (%s s)" % str(took))
 	finished += 1
 
 func t_hunger() -> void:
@@ -118,7 +118,7 @@ func t_money() -> void:
 	var f
 	f = farm(); f.s.money = 5.0
 	ok(f.build("grow", Rect2i(6, 4, 4, 4), 0) != "" and f.buy_meds(5) != "" and f.hire(0) != "", "nothing is free"); ok(f.s.money == 5.0, "refusals cost nothing")
-	ok(f.order_feed(10) == "" and f.s.money == 5.0 and f.s.tab == 140.0 and f.order_feed(80) != "", "feed can be paid later, up to a limit"); f._earn(400.0); ok(f.s.tab == 40.0 and f.s.money == 305.0, "a quarter of each sale pays it back")
+	f.s.auto.mix = false; var bill: float = 10.0 * f.sack_price(); ok(f.order_feed(10) == "" and f.s.money == 5.0 and absf(f.s.tab - bill) < 3.0 and f.order_feed(80) != "", "feed can be paid later, up to a limit"); bill = f.s.tab; f._earn(400.0); ok(absf(f.s.tab - bill + 100.0) < 0.01 and f.s.money == 305.0, "a quarter of each sale pays it back")
 	finished += 1
 
 func t_away() -> void:
@@ -207,7 +207,7 @@ func t_oldsave() -> void:
 	for k in ["day", "temp", "weather", "order", "orders", "cabbage", "tips", "year"]: old.erase(k)
 	old.market = {"price": 2.5, "t": 3.0, "hist": [2.4, 2.5]}; old.stats.erase("escaped"); old.stats.erase("caught")
 	for q in old.rooms: q.erase("gate"); q.erase("level"); q.erase("diet")
-	for k in ["auto", "tech", "research", "offers", "offer_t", "deals", "deals_done", "deals_lost", "supplier", "pay", "grade", "books", "books_t", "plan", "backlog"]: old.erase(k)
+	for k in ["auto", "tech", "research", "offers", "offer_t", "deals", "deals_done", "deals_lost", "food", "pay", "grade", "books", "books_t", "plan", "backlog"]: old.erase(k)
 	for q in old.staff: q.erase("role"); q.erase("busy")
 	for q in old.pigs: for k in ["out", "out_t", "wind", "stay"]: q.erase(k)
 	var g = Farm.new(); ok(g.unpack(var_to_bytes(old)), "a farm saved by the first version still loads"); run(g, 60.0); ok(g.s.pigs.size() == 4 and g.s.day > 6.0, "and carries on"); finished += 1
@@ -388,7 +388,7 @@ func t_prices() -> void:
 		var f = auto_farm(b); f.s.rep = 50.0; var p: Dictionary = f._make_pig("pig", b, 0, 172.0); f.s.market.price = D.MARKET.low; var bad: int = f.price(p); f.s.market.price = D.MARKET.base * (1.0 + D.MARKET.swing); var good: int = f.price(p)
 		var eaten := 0.0
 		for i in int(170.0 / p.growth): var q: Dictionary = p.duplicate(); q.age = i * p.growth; eaten += 0.12 * pow(f.real_kg(q), 0.68) * p.eat
-		var cost: float = eaten / D.SACK_KG * D.SUPPLIERS.mill.price
+		var cost: float = eaten / D.SACK_KG * 14.0
 		ok(bad > cost * 1.5, "%s: worst sale $%d, best $%d, feed $%d" % [D.BREEDS[b].name, bad, good, cost]); ok(good < bad * 1.6, "%s: a good moment helps, but does not decide everything" % D.BREEDS[b].name)
 	var f = auto_farm(); f.s.market.phase = 0.0; f.s.day = 130.0; ok(not f.sale_advice().sell, "advice at the bottom: wait"); f.s.market.phase = 0.55; ok(f.sale_advice().sell, "advice at the top: sell")
 	finished += 1
@@ -408,7 +408,7 @@ func _one(f, b: String, age := 172.0, other := "") -> Dictionary: var p: Diction
 func t_strengths() -> void:
 	var f = auto_farm("large_white"); f.s.market.price = D.MARKET.base; f.s.rep = 50.0; var plain: Dictionary = _one(f, "large_white"); var p: Dictionary; var a: float; var c: float
 	# Growth: scraps, open pens
-	var g = pen(f); f.s.supplier = "scraps"; a = f.growth_rate(plain, g) if f.has_method("growth_rate") else 0.0; f.s.supplier = "mill"; ok(true, "")
+	var g = pen(f); ok(true, "")
 	# Selling
 	ok(f.price(_one(f, "rongchang")) > f.price(plain) + 12, "bristles bring extra money"); p = _one(f, "potbelly"); f.s.market.price = D.MARKET.low; a = f.price(p); f.s.market.price = D.MARKET.high; ok(absf(f.price(p) - a) <= 1.0, "a pork crash does not touch pets"); f.s.market.price = D.MARKET.base
 	p = _one(f, "iberian"); p.mood = 1.0; a = f.price(p); p.mood = 0.3; ok(a > f.price(p) * 1.3, "a happy Iberian is worth more"); p = _one(f, "mangalica", 172.0); a = f.price(p) / f.weight(p); p.age = 260.0; ok(f.weight(p) > 150.0 and f.price(p) / f.weight(p) > a * 1.08, "a heavy Mangalica is worth more a kilo"); plain.age = 260.0; ok(f.price(plain) / f.weight(plain) < a * 0.95, "other pigs lose value when they get too heavy"); plain.age = 172.0
@@ -606,7 +606,7 @@ func t_diseases() -> void:
 	else: f.s.pigs[0].ill = "disco"; f.s.pigs[1].vac = {"balloon": [0.0, 1.0e9]}; f._fill(); ok(f.s.pigs[0].ill == "erysipelas" and f.s.pigs[1].vac.has("edema") and not f.s.pigs[1].vac.has("balloon"), "an older farm's illnesses become real ones")
 	finished += 1
 func _init() -> void:
-	var groups := ["spread", "newills", "footmouth", "shots", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
+	var groups := ["spread", "newills", "footmouth", "shots", "feed", "feedbuy", "scraps", "feedadvice", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
 	var pick := OS.get_cmdline_user_args()
 	for g in groups:
 		if pick.is_empty() or pick.has(g):
@@ -1283,4 +1283,89 @@ func t_spread() -> void:
 	# Older farms
 	var g = Farm.new(); f.s.erase("sick"); for p in f.s.pigs: p.erase("src")
 	ok(g.unpack(f.pack()) and g.s.sick.open.is_empty(), "an older farm opens"); g.tick(3.0); ok(g.s.sick.open.size() == 1 and g.s.sick.open[0].cases[0].src.way == "old" and g.s.sick.open[0].seen, "and pigs that were ill already are part of an outbreak"); var h = Farm.new(); ok(h.unpack(g.pack()) and h.s.sick.open.size() == 1, "outbreaks are saved")
+	finished += 1
+
+# ---------------------------------------------------------------- feed: recipes, prices, buying, storage and the man with the scraps
+const Book = preload("res://scripts/feedbook.gd")
+func feed_farm(breed := "large_white", n := 12, age := 90.0):
+	var f = herd_farm(breed, n); bare(f); f.s.auto.mix = false; f.s.auto.feed = false; f.s.food.news_t = 1.0e9; f.s.food.offer_t = 1.0e9; f.s.money = 50000.0; f.s.weather = {"kind": "clear", "left": 1.0e9}
+	for p in f.s.pigs: if p.kind == "pig": p.age = age
+	f.s.sacks = 40.0; f._index(); f._fresh(); return f
+func t_feed() -> void:
+	var f = feed_farm(); var p: Dictionary = f.s.pigs[0]; var r: Dictionary = f.room(p.room)
+	# A farm that never touches feed grows as before
+	ok(["young", "grow", "finish", "mothers"].all(func(g): return f.s.food.recipe[g] == "balanced") and f.s.food.grain == "maize" and f.feed_growth(p, r) == 1.0, "the default is plain feed that does what it always did"); ok(absf(f.sack_price() - 14.0) < 1.6, "a sack costs about $14 as before ($%.2f)" % f.sack_price())
+	for q in Book.RECIPES: var m: Dictionary = f.mix_of(q); var sum: float = m.values().reduce(func(a, b): return a + b, 0.0); ok(absf(sum - 1.0) < 0.001, "%s adds up to one sack" % q)
+	ok(f.recipe_price("cheap") < f.recipe_price("balanced") - 1.5 and f.recipe_price("fast") > f.recipe_price("balanced") + 2.0, "cheap, balanced and rich differ in price ($%.1f, $%.1f, $%.1f)" % [f.recipe_price("cheap"), f.recipe_price("balanced"), f.recipe_price("fast")])
+	# Each age has its own recipe
+	for q in [[40.0, "young", 1.15, 0.84], [90.0, "grow", 1.08, 0.90], [150.0, "finish", 1.02, 0.98]]:
+		p.age = q[0]; ok(f.age_group(p) == q[1], "%d days is %s" % [q[0], q[1]]); f.set_recipe(q[1], "fast"); ok(absf(f.feed_growth(p, r) - q[2]) < 0.001, "rich feed speeds up %s" % q[1]); f.set_recipe(q[1], "cheap"); ok(absf(f.feed_growth(p, r) - q[3]) < 0.001, "cheap feed slows down %s" % q[1]); f.set_recipe(q[1], "balanced")
+	var f2 = feed_farm("ningxiang", 6); var n: Dictionary = f2.s.pigs[0]; n.temper = "shy"; var g0: float = f2.growth_rate(n, f2.room(n.room)); f2.set_recipe("grow", "cheap"); ok(absf(f2.growth_rate(n, f2.room(n.room)) - g0) < 0.001, "Ningxiang grow as fast on the cheap recipe")
+	# Food from nearby suits old breeds
+	p.age = 90.0; f.set_local("potato"); f2.set_recipe("grow", "balanced"); f2.set_local("potato"); ok(f.feed_growth(p, r) < 0.96 and f2.feed_growth(n, null) == 1.0, "sweet potato slows modern pigs, not old breeds"); ok(f.mix_of("balanced").has("potato") and absf(f.mix_of("balanced").values().reduce(func(a, b): return a + b, 0.0) - 1.0) < 0.001, "it takes the place of grain and bran")
+	n.age = 150.0; var was: int = f2.price(n); f2.s.food.local = "potato"; for i in 80: f2._flavour(5.0)
+	ok(f2.price(n) > was * 1.02 and n.tasty <= 0.0401, "and their meat brings more after some months ($%d, $%d)" % [was, f2.price(n)]); p.age = 150.0; f.set_recipe("finish", "cheap"); for i in 80: f._flavour(5.0)
+	ok(p.fatty > 0.005 and p.get("tasty", 0.0) == 0.0, "lean pigs get a little fat on cheap feed")
+	f.s.day = 60.0; f.set_local("acorn"); ok(f.local_now() == "" and f.buy_bulk("acorn", 10) != "", "no acorns in spring"); f.s.day = 240.0; ok(f.local_now() == "acorn" and f.buy_bulk("acorn", 10) == "", "acorns in autumn")
+	# Mothers
+	var f3 = feed_farm(); var sow := {"breed": "large_white", "litters": 2, "parity": 2}; var s2 = f3.s.pigs.filter(func(q): return q.kind == "sow"); if s2.is_empty(): f3.buy_adult("sow", "large_white", pen(f3, "mother", Vector2i(12, 4), Vector2i(3, 3)).id); s2 = f3.s.pigs.filter(func(q): return q.kind == "sow")
+	var fd := {"id": 0, "breed": "large_white", "star": false, "litter": 1.0, "ma": 0, "pa": 0}; var many: float = f3.expected_litter(s2[0], fd); f3.set_recipe("mothers", "cheap"); ok(f3.expected_litter(s2[0], fd) < many * 0.96, "mothers on cheap feed have smaller litters")
+	# Saves from before
+	for q in [["scraps", "cheap"], ["mill", "balanced"], ["factory", "fast"]]:
+		var o = feed_farm(); o.s.erase("food"); o.s.supplier = q[0]; o.s.sacks = 70.0; o._fill(); ok(o.s.food.recipe.values().all(func(x): return x == q[1]) and not o.s.has("supplier"), "an old farm that bought from %s goes on with %s" % q); ok(absf(o.s.food.store.values().reduce(func(a, b): return a + b, 0.0) - 70.0) < 0.1, "and its sacks are still there")
+	var b0 = f.pack(); var h = Farm.new(); h.unpack(b0); ok(h.s.food.recipe == f.s.food.recipe and h.s.food.store == f.s.food.store and h.s.food.price == f.s.food.price, "feed is saved"); finished += 1
+func _sum(f) -> float: return f.s.food.store.values().reduce(func(a, b): return a + b, 0.0)
+func t_feedbuy() -> void:
+	var f = feed_farm(); f.s.trucks = []; f.s.sacks = 30.0; f._settle(); ok(absf(_sum(f) - 30.0) < 0.05, "the ingredients add up to the sacks")
+	var m0: float = f.s.money; var cost: float = 30.0 * f.sack_price(); ok(f.order_feed(30) == "" and absf(m0 - f.s.money - cost) < 1.5, "an order costs what the button says"); run(f, 20.0); ok(absf(_sum(f) - f.s.sacks) < 0.05 and f.s.sacks > 50.0, "and it arrives in the store")
+	# Buying one thing, and what happens when another runs out
+	f.s.food.price.soy = 15.0; f._reprice(); m0 = f.s.money; ok(f.buy_bulk("soy", 20) == "" and absf(m0 - f.s.money - 20.0 * f.price_of("soy")) < 1.0, "soybean meal alone"); run(f, 20.0); ok(f.s.food.store.soy > 24.0, "it lies in the store (%.0f)" % f.s.food.store.soy); var mix: Dictionary = f.order_mix(20.0); ok(mix.get("soy", 0.0) < 0.05, "the next order leaves it out")
+	f.s.food.store = {"soy": 1.0, "maize": 60.0}; f.s.sacks = 61.0; f._settle(); ok(f.usable() < 10.0, "maize alone feeds nobody well"); for i in 90: f.s.sacks -= 0.4; f._settle()
+	ok(f.s.food.lack > 0.2 and f.feed_growth(f.s.pigs[0], null) < 0.97, "without protein pigs grow slower"); f.s.food.store = {}; f.s.sacks = 0.0; f._settle(); ok(f.s.food.lack == 0.0, "an empty store is hunger, not a bad mix")
+	# Prices: they move, stay sensible, and news comes before the change
+	f = feed_farm(); var lo := {}; var hi := {}; f.s.food.news_t = 20.0; var told := [0]; var first := [0.0]; f.event.connect(func(k, d): if k == "feed_news": told[0] += 1; if told[0] == 1: first[0] = f.s.food.price[d.k])
+	for i in 3000: f.s.t += 1.0; f._tick_prices(1.0); for k in Book.ORDER: lo[k] = minf(lo.get(k, 99.0), f.s.food.price[k]); hi[k] = maxf(hi.get(k, 0.0), f.s.food.price[k])
+	ok(told[0] >= 6 and told[0] <= 20, "%d pieces of news in 50 minutes" % told[0]); for k in ["maize", "wheat", "soy"]: ok(lo[k] < Book.FEEDS[k].base * 0.92 and hi[k] > Book.FEEDS[k].base * 1.1 and lo[k] > Book.FEEDS[k].base * 0.5 and hi[k] < Book.FEEDS[k].base * 1.9, "%s moves between $%.1f and $%.1f" % [k, lo[k], hi[k]])
+	f = feed_farm(); f.s.food.news = {"k": "soy", "to": 1.38, "at": f.s.t, "hold": 100.0}; f._tick_prices(1.0); var early: float = f.s.food.price.soy; f.s.t += 80.0; f._tick_prices(1.0); ok(f.s.food.price.soy > early * 1.2, "there is time to act before the price rises")
+	# A contract
+	f = feed_farm(); var p0: float = f.sack_price(); ok(f.fix_price() == "" and f.fix_price() != "", "one contract at a time"); ok(f.sack_price() > p0 and f.sack_price() < p0 * 1.04, "fixing costs two percent"); f.s.food.price.maize = 20.0; f.s.food.price.soy = 40.0; f._reprice(); ok(f.sack_price() < p0 * 1.04, "whatever the market does"); f.order_feed(20); ok(f.s.food.deal.gain > 100.0 and f.s.food.deal.left == f.s.food.deal.n - 20, "it counts what you saved")
+	var over := []; f.event.connect(func(k, d): if k == "feed_deal_over": over.append(d)); f.s.food.deal.until = f.s.t - 1.0; f._food_t = 0.0; f.tick(0.5); ok(over.size() == 1 and over[0].fee > 0 and f.s.food.deal.is_empty(), "sacks you never took cost a little")
+	# Damp
+	f = feed_farm(); f.s.sacks = 100.0; f._settle(); ok(f.too_much() > 20.0, "a plain store keeps two months dry"); m0 = f.s.sacks; for i in 300: f._tick_damp(1.0)
+	var dry: float = m0 - f.s.sacks; ok(dry > 3.0 and dry < 60.0, "%.0f of 100 sacks go mouldy in five minutes" % dry); ok(absf(_sum(f) - f.s.sacks) < 1.0, "the ingredients go down too"); f.s.sacks = 100.0; f.s.weather.kind = "rain"; for i in 300: f._tick_damp(1.0)
+	ok(100.0 - f.s.sacks > dry * 1.2, "rain makes it worse"); f.s.sacks = 100.0; for q in f.rooms_of("feed"): q.level = 2
+	for i in 300: f._tick_damp(1.0)
+	ok(f.s.sacks == 100.0, "a silo stays dry"); f = feed_farm(); f.s.sacks = 24.0; for i in 300: f._tick_damp(1.0)
+	ok(f.s.sacks == 24.0, "a small stock never goes mouldy")
+	# A mill
+	f = feed_farm("large_white", 12); ok(f.buy_feed_mill() != "", "no mill without a silo"); for q in f.rooms_of("feed"): q.level = 2
+	f._reprice(); ok(f.buy_feed_mill() != "", "nor on a small farm"); var big: Dictionary = pen(f, "grow", Vector2i(14, 4), Vector2i(10, 8)); for i in 50: var q: Dictionary = f._make_pig("pig", "large_white", big.id, 100.0); q.away = false; f.s.pigs.append(q)
+	f._index(); f._fresh(); p0 = f.sack_price(); var no: String = f.buy_feed_mill(); ok(no == "" and f.sack_price() < p0 * 0.93, "a mill takes nine percent off every sack (%s, $%.1f, $%.1f)" % [no, p0, f.sack_price()]); finished += 1
+func t_scraps() -> void:
+	var f = feed_farm("large_white", 16); var heard := []; f.event.connect(func(k, d): heard.append(k)); f.s.food.offer_t = 0.5; f.s.sacks = 40.0; f._settle(); f.tick(1.2); ok("scraps" in heard and not f.s.food.offer.is_empty(), "a man offers kitchen scraps"); var m0: float = f.s.money; var rep: float = f.s.rep; f.refuse_scraps(true); ok(f.s.money > m0 and f.s.rep > rep and f.s.food.offer.is_empty(), "reporting him pays")
+	f.s.food.offer = {"left": 30.0}; m0 = f.s.money; ok(f.take_scraps() == "" and f.scraps_in() and m0 - f.s.money < 200.0 and f.s.food.offer.is_empty(), "they are cheap"); ok(f.feed_growth(f.s.pigs[0], null) < 0.95 and f.feed_risk(f.s.pigs[0], null) > 1.2, "pigs grow slower and are ill more often")
+	f.s.food.after = {}; for i in 400: f.s.sacks = maxf(0.0, f.s.sacks - 0.4); f._settle(); if f.s.sacks < 30.0: f.s.sacks += 20.0; f._settle()
+	ok(not f.scraps_in(), "in the end they are eaten")
+	# What can follow
+	var end := {"fever": 0, "found": 0, "none": 0}
+	for i in 400: f.s.food.offer = {"left": 30.0}; f.s.sacks = 0.0; f.s.food.store = {}; f.s.money = 9000.0; f.take_scraps(); end[f.s.food.after.what] += 1
+	ok(end.fever > 25 and end.fever < 75 and end.found > 55 and end.found < 125, "one time in eight swine fever, one in five an inspector (%s)" % end)
+	f = feed_farm("large_white", 16); f.event.connect(func(k, d): heard.append([k, d])); f.s.food.store.scraps = 20.0; f.s.sacks += 20.0; f.s.money = 5000.0; f.s.food.after = {"what": "found", "t": 0.1}; heard.clear(); f._tick_scraps(1.0); ok(f.s.money <= 4500.0 and not f.scraps_in() and heard.any(func(h): return h[0] == "scraps_found"), "the inspector takes them away and fines you")
+	f.s.food.after = {"what": "fever", "t": 0.1}; f._tick_scraps(1.0); var bug: Array = f.s.pigs.filter(func(p): return p.bug > 0.0); ok(bug.size() == 1 and bug[0].src.way == "scraps" and f.fever().stage == "area", "swine fever can come in the scraps"); bug[0].bug = 0.0; f._show_asf(bug[0]); f._found(bug[0], ""); var o: Array = f.s.sick.open.filter(func(q): return q.ill == "asf"); ok(o.size() == 1 and f.story(o[0]).curbs.any(func(c): return c[0] == "scraps") if o and f.story(o[0]).has("curbs") else o.size() == 1, "and the story says so")
+	# Autopilot never buys them; none come to a tiny farm or in a ban
+	f = feed_farm("large_white", 16); f.s.auto.mix = true; f.s.food.offer = {"left": 30.0}; f._auto_mix(); ok(f.s.food.offer.is_empty() and not f.scraps_in(), "autopilot reports him"); f = feed_farm("large_white", 5); f.s.food.offer_t = 1.0; for i in 50: f._tick_scraps(1.0)
+	ok(f.s.food.offer.is_empty(), "nobody bothers a small farm")
+	# The neighbour helps with bran now
+	f = feed_farm(); f.s.money = 0.0; f.s.sacks = 0.0; f.s.loan = 500.0; f.s.tab = f.tab_max(); f.s.aid = 0.0; f.s.trucks = []; f._neighbour(); ok(f.s.trucks.size() == 1 and f.s.trucks[0].mix.has("bran"), "the neighbour sends bran, not scraps"); finished += 1
+func t_feedadvice() -> void:
+	var f = feed_farm("large_white", 14, 150.0); f.s.food.price.maize = 12.0; f.s.food.price.wheat = 9.0; f._reprice(); var a: Array = f.feed_advice(); ok(a.any(func(q): return q.act == "recipe" and q.key == "finish" and q.to == "cheap"), "cheap feed for heavy pigs"); ok(a.any(func(q): return q.act == "grain"), "wheat when it is cheaper"); ok(a.all(func(q): return q.save > 0.0) and a == f.feed_advice(), "every line is worth something")
+	for i in range(1, a.size()): ok(a[i - 1].save >= a[i].save, "the best comes first")
+	for i in 12:
+		for q in f.feed_advice(): if not q.act in ["bulk", "mill"]: f.take_advice(q); break
+	ok(f.feed_advice().filter(func(q): return q.act in ["recipe", "grain", "local"]).is_empty(), "taking the advice settles it"); ok(f.s.food.recipe.finish == "cheap" and f.s.food.grain == "cheap", "and changes the plan")
+	f = feed_farm("large_white", 14, 40.0); a = f.feed_advice(); ok(a.any(func(q): return q.key == "young" and q.to == "fast"), "rich feed for young pigs"); f = feed_farm("meishan", 14, 120.0); a = f.feed_advice(); ok(a.any(func(q): return q.act == "local"), "feed from nearby for an old breed"); f = feed_farm("large_white", 14, 120.0); ok(not f.feed_advice().any(func(q): return q.act == "local"), "not for a modern one")
+	f.s.food.news = {"k": "maize", "to": 1.3, "at": f.s.t, "hold": 100.0}; ok(f.feed_advice().any(func(q): return q.act == "fix"), "fix the price before a rise"); f.s.food.news = {}; f.s.food.price.maize = 8.0; f.s.sacks = 5.0; f._settle(); f._reprice(); ok(f.feed_advice().any(func(q): return q.act == "bulk" and q.key == "maize"), "stock up when it is cheap")
+	# Autopilot follows it, but never spends the last money
+	f = feed_farm("large_white", 14, 120.0); f.run_all(true); ok(f.s.auto.mix, "one switch runs the feed plan too"); for i in 12: f.s.t += 10.0; f._auto_mix()
+	ok(f.s.food.recipe.finish == "cheap", "autopilot changes the recipe"); f.s.money = 60.0; f.s.food.price.soy = 14.0; f.s.sacks = 5.0; var n: int = f.s.trucks.size(); f.s.t += 20.0; f._auto_mix(); ok(f.s.trucks.size() == n and f.s.money == 60.0, "it does not stock up with its last money"); f.run_all(false); ok(not f.s.auto.mix, "and it can be switched off")
 	finished += 1

@@ -185,8 +185,7 @@ func set_auto(key: String, value) -> String:
 ## One switch for the whole farm. What needs an office joins in as soon as there is one.
 func run_all(on: bool) -> void:
 	for k in ["me", "feed", "meds", "wean", "climate", "deliver"]: s.auto[k] = true
-	s.auto.all = on; s.auto.plan = on; s.auto.hire = on; s.auto.guard = on; s.auto.care = on; s.auto.vet = on; s.auto.plant = on; s.auto.company = on; s.auto.rivals = on
-	if on and gift({"breed": main_breed(), "breed2": main_breed()}, "rough") >= 1.0: s.supplier = "scraps"      # a breed that thrives on cheap feed gets it
+	s.auto.all = on; s.auto.plan = on; s.auto.hire = on; s.auto.guard = on; s.auto.care = on; s.auto.vet = on; s.auto.mix = on; s.auto.plant = on; s.auto.company = on; s.auto.rivals = on
 	if on: s.vet.merge({"iron": true, "pain": true, "cure": "right", "heat": "late", "start": true}, true); s.epi.rest = "home"; shot_all()
 	s.auto.merge({"sell": "ready", "mate": "best", "vacc": "basic"} if on else {"sell": "off", "mate": "off", "vacc": "off", "stock": false, "sign": false}, true); _auto_t = 0.0
 func _manager() -> bool: return not rooms_of("office").is_empty()
@@ -203,6 +202,7 @@ func _autopilot() -> void:
 	if a.meds and s.meds < maxi(3, s.pigs.size() / 12) and s.money > med_price() * 4: buy_meds(4)
 	if s.cut and (a.all or a.guard) and s.money > D.CUT.rent + 400.0: if rent_power() == "": _say("auto", {"text": T("Rented a generator until the power came back")})
 	if a.diet and _on("pilot"): _auto_diet()
+	if a.get("mix", false): _auto_mix()
 	if a.wean:
 		for p in s.pigs.filter(func(q): return q.kind == "sow" and q.st == "nurse" and q.st_t >= D.WEAN and not _barns.has(q.room)):
 			if rooms_of("grow").any(func(r): return space(r) >= 1): wean(p.id)
@@ -410,8 +410,8 @@ func _auto_feed() -> void:
 	for t in s.trucks: if t.kind == "feed": coming += t.n
 	var mouths: int = s.pigs.filter(func(p): return not p.mum).size()
 	var eat := appetite() if not _barns.is_empty() else 0.0     # minutes of feed, counted for the pigs a big farm really has
-	if mouths == 0 or s.sacks + coming > minf(store_max() * 0.5, 12.0 + maxf(mouths * 1.6, eat * 2.5)): return
-	var n := mini(int(minf(store_max(), 16.0 + maxf(mouths * 2.4, eat * 4.5)) - s.sacks - coming), int(maxf(s.money * 0.45, tab_max() - s.tab) / sack_price()))
+	if mouths == 0 or usable() + coming > minf(store_max() * 0.5, 12.0 + maxf(mouths * 1.6, eat * 2.5)): return
+	var n := mini(int(minf(store_max(), 16.0 + maxf(mouths * 2.4, eat * 4.5)) - usable() - coming), int(maxf(s.money * 0.45, tab_max() - s.tab) / sack_price()))
 	if n >= 5 or (n >= 3 and s.sacks < 5.0): order_feed(n)
 func _auto_deliver() -> void:
 	var order: Array = s.deals.duplicate(); order.sort_custom(func(a, b): return a.due < b.due)
