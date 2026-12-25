@@ -20,9 +20,10 @@ func _pests(r) -> float: return r.get("pests", 0.0)
 # ---------------------------------------------------------------- the illness itself
 ## Fast ones sweep through a barn, and end by themselves. "ends" and "dies" are drawn when the pig falls ill, so good care can still change the second.
 func _catch(p, ill: String, src := {}) -> void:
+	p.nursed = false
 	if Ill.COURSE.has(ill):
 		var c: Dictionary = Ill.COURSE[ill]; var baby: bool = p.mum != 0; p.ends = s.t + rng.randf_range(c.lasts[0], c.lasts[1]) * (0.7 if baby else 1.0)
-		p.dies = rng.randf() < (c.newborn if baby and p.age < 7.0 else c.baby if baby else c.young if p.kind == "pig" and p.age < 98.0 else c.adult); p.nursed = false
+		p.dies = rng.randf() < (c.newborn if baby and p.age < 7.0 else c.baby if baby else c.young if p.kind == "pig" and p.age < 98.0 else c.adult)
 	super(p, ill, src)
 func _show_ill(p) -> void:
 	super(p); if p.ill in Ill.LOUD and p.get("hid", false): p.hid = false; _known(p)      # a whole pen that coughs or cannot stand is hard to miss
@@ -268,7 +269,7 @@ func _report(part: float) -> void:
 	for p in list: _ended(p, "taken"); _taken(p); p.gone = true
 	s.money += paid; s.books["in"].grants = s.books["in"].get("grants", 0.0) + paid; g.lost += list.size(); g.paid += paid
 	s.pigs = s.pigs.filter(func(p): return not p.has("gone")); _index()
-	for p in s.pigs: if _handy(p) and not p.vac.has("fmd"): p.vac.fmd = [s.t + D.VACCINE_DELAY, s.t + Ill.SHOTS.fmd.last]
+	for p in s.pigs: if _handy(p) and (not p.vac.has("fmd") or p.vac.fmd[1] < s.t + 40.0): p.vac.fmd = [s.t + D.VACCINE_DELAY, s.t + Ill.SHOTS.fmd.last]
 	s.epi.ban = Ill.FMD.ban; for d in s.deals: d.due += Ill.FMD.ban / D.DAY
 	g.stage = "ban"; g.told = true; _say("fmd_cleared", {"n": list.size(), "paid": paid})
 func _taken(_p) -> void: pass
