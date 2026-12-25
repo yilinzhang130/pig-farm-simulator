@@ -273,8 +273,10 @@ func _report(part: float) -> void:
 func _taken(_p) -> void: pass
 func _caught_out() -> void:
 	var fine := int(clampf(s.money * 0.2, 0.0, 400.0 + 30.0 * herd())); _pay(fine, "fines"); _rep(-18.0); _report(0.0); _say("fmd_caught", {"fine": fine})
+## Why no pig may leave the farm just now.
+func stopped() -> String: var n := ceili(s.epi.ban / D.DAY); return T("The vets have stopped all lorries because of foot-and-mouth. They may drive again in %d day%s") % [n, "" if n == 1 else T("s")] if n > 0 else ""
 func sell(ids: Array, deal = null) -> String:
-	if s.epi.ban > 0.0: return T("The vets have stopped all lorries because of foot-and-mouth. They may drive again in %d days") % ceili(s.epi.ban / D.DAY)
+	if stopped(): return stopped()
 	var n: int = s.pigs.filter(func(p): return p.sale != 0).size(); var why := super(ids, deal)
 	if why == "" and s.epi.fmd.get("stage", "") in ["here", "hidden"] and s.epi.fmd.told and s.pigs.filter(func(p): return p.sale != 0).size() > n and rng.randf() < Ill.FMD.found: _caught_out()
 	return why

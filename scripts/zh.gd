@@ -3322,7 +3322,7 @@ const MAP := {
 	"This time %s passed your farm by": "这一次%s没有进你的猪场",
 	"It is closed already": "已经封闭了",
 	"There is nothing to report": "没有需要上报的疫情",
-	"The vets have stopped all lorries because of foot-and-mouth. They may drive again in %d days": "因为口蹄疫，兽医禁止所有车辆进出。%d天后恢复",
+	"The vets have stopped all lorries because of foot-and-mouth. They may drive again in %d day%s": "因为口蹄疫，兽医禁止所有车辆进出。%d天后恢复%s",
 	"The vets have closed the farm because of foot-and-mouth": "因为口蹄疫，兽医封锁了猪场",
 	"Reported foot-and-mouth disease to the vets at once": "立即向兽医上报了口蹄疫",
 	"Vaccinating against foot-and-mouth disease": "正在接种口蹄疫疫苗",

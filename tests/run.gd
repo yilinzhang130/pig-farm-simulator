@@ -625,6 +625,9 @@ func t_joint() -> void:
 	# Two herds
 	f = feed_farm(); quiet(f); f.s.money = 1.0e6; ok(f.take_land("south", "own") == "", "the field across the road"); while f.rooms_on("south").is_empty() and f.auto_build("grow", Vector2i(5, 5)) == "": pass
 	var far: Dictionary = f.rooms_on("south")[0]; ok(not f._same_air(far, f.s.rooms[0]) and f._same_air(f.s.rooms[0], f.s.rooms[1]), "air does not carry illness across the road"); var w: Dictionary = f.s.staff[0]; w.scour = f.s.rooms[0].id; w.job = {"room": far.id, "kind": "clean", "key": "x"}; f._job_done(w); ok(w.scour == 0, "nor do boots"); w.job = null
+	# While the vets keep the farm closed, no step offers to sell or buy pigs
+	f = feed_farm("large_white", 14, 175.0); quiet(f); f.s.auto.sell = "off"; f.s.epi.ban = 6.0; for q in f.s.pigs: q.wd = 0.0
+	ok(f.moves().any(func(q): return q.id == "sell" and not q.can and q.no.contains("in 2 days")) and f.moves().all(func(q): return not q.can or not q.id in ["sell", "group", "raise"]), "a closed farm offers no lorries"); f.s.epi.ban = 0.0; ok(f.moves().any(func(q): return q.id == "sell" and q.can), "and an open one does")
 	# A student never treats foot-and-mouth
 	f = feed_farm(); quiet(f); var p: Dictionary = f.s.pigs[0]; p.ill = "fmd"; f.s.pigs[1].ill = "flu"; f.s.pigs[1].dies = true; f.s.ring.now = {"k": "student", "id": 1, "n": 5, "cash": 10, "left": 20.0}; f.answer_call("yes"); ok(p.ill == "fmd" and f.s.pigs[1].ill == "" and not f.s.pigs[1].dies, "a vet student leaves foot-and-mouth to the law"); finished += 1
 # ---------------------------------------------------------------- land, raising pigs, permits, the telephone

@@ -177,7 +177,7 @@ func moves() -> Array:
 	if s.ring.now: add.call("ring", 0.0, T("The phone is ringing"), T("%s. One answer costs nothing.") % D.RINGS[s.ring.now.k].who, 0, [], "call")
 	# Pigs to sell, promises to make, mothers who wait
 	var ripe: Array = s.pigs.filter(func(p): return ready(p) and not p.sale)
-	if ripe.size() >= 2 and s.auto.sell == "off": add.call("sell", 1.0, T("Sell %d pigs") % ripe.size(), T("They are ready, and eat every day they stay."), 0, ["sell"], "", "", "+" + _money(ripe.reduce(func(n, p): return n + price(p), 0)))
+	if ripe.size() >= 2 and s.auto.sell == "off": add.call("sell", 1.0, T("Sell %d pigs") % ripe.size(), T("They are ready, and eat every day they stay."), 0, ["sell"], "", stopped(), "+" + _money(ripe.reduce(func(n, p): return n + price(p), 0)))
 	if s.deals.size() < D.MAX_DEALS and not s.auto.sign: for i in s.offers.size(): var o = s.offers[i]; if o.price >= s.market.price * 0.97 and deal_forecast(o) >= o.want: add.call("deal", 2.0, T("Sign a contract: %s") % D.BUYERS[o.buyer].name, T("%d pigs at $%.2f a kilo. You will have them in time.") % [o.want, o.price], 0, ["deal", o.id], "", "", T("%d%% more than today") % roundi((o.price / s.market.price - 1.0) * 100.0) if o.price > s.market.price * 1.03 else ""); break
 	var wait: Array = s.pigs.filter(func(p): return p.kind == "sow" and p.st == "ready" and p.order.is_empty() and p.ill == "" and not p.away)
 	if wait and s.auto.mate == "off": add.call("mate", 2.5, T("Find a father for %d mother%s") % [wait.size(), "" if wait.size() == 1 else T("s")], T("Every day they wait is a litter later."), mate_cost(best_father(b), false), [], "mate")
@@ -239,6 +239,8 @@ func _plan_waits(q: Dictionary) -> bool:
 		"upgrade": return not s.rooms.any(func(r): return r.kind == q.arg and r.level == 1 and (next_level(r).tech == "" or s.tech.has(next_level(r).tech)))
 		"gear": return D.ITEMS[q.arg[1]].has("tech") and not s.tech.has(D.ITEMS[q.arg[1]].tech)
 		"hire": return s.applicants.is_empty()
+		"pigs", "group", "mothers": return _closed(1) != ""      # nobody brings pigs to a closed farm
+		"sow": return _closed(1) != "" and rooms_of("mother").any(func(r): return space(r) > 0)
 		"surgeon": return s.vet.doctors.is_empty()
 		"room": return D.ROOMS[q.arg[0]].has("tech") and not s.tech.has(D.ROOMS[q.arg[0]].tech)
 	return false
