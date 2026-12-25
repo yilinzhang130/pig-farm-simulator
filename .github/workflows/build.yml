@@ -121,5 +121,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp press/trailer.mp4 out/trailer-wide.mp4
           (cd out && sha256sum ./* > SHA256SUMS.txt && cat SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" out/* --title "养猪场模拟器 Pig Farm Simulator ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
