@@ -76,6 +76,7 @@ func _draw_ring() -> void:
 	var farm = main.farm; var c: Dictionary = farm.call_now(); _ring.visible = main.playing and not c.is_empty() and not farm.s.auto.calls and not reading and _over.get_child_count() == 0
 	var x := -202.0 if _panel.visible else 0.0; if _ring.offset_left + _ring.offset_right != x * 2.0: _ring.offset_left = x; _ring.offset_right = x
 	if not _ring.visible: return
+	var y := _legend.position.y + _legend.size.y + 8.0 if _legend.visible else _legend.position.y if _places.visible else 90.0; if _ring.offset_top != y: _ring.offset_top = y; _ring.offset_bottom = y      # below the place names and the health colours
 	var opts: Array = farm.call_options(); var talk: bool = _talk == c.id; var k := "%d%s%s" % [c.id, talk, opts.map(func(o): return o.why)]
 	if _ring.get_meta("k", "") != k and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_ring.set_meta("k", k); for o in _ring.get_children(): _ring.remove_child(o); o.queue_free()
