@@ -30,4 +30,18 @@ for f in sorted(glob.glob("scripts/*.gd")):
     for m in re.finditer(r'(?:sound\.(?:play|at)|noise\.emit|_firm_sound|_room_sound)\((.*)', open(f, encoding="utf-8").read()):
         for a, b in re.findall(r'^"(\w+)"|(?<=else )"(\w+)"', m.group(1).split("; ")[0].split(", ")[0] if " if " not in m.group(1).split(";")[0] else m.group(1).split(";")[0]):
             if (a or b) not in known: bad += 1; print("%s asks for a sound that does not exist: %s" % (f, a or b))
+def second(l, j):                                   # the second thing given to a call whose first one starts at j
+    d = 0; out = [""]
+    for ch in l[j:]:
+        if ch in "([{": d += 1
+        if ch in ")]}":
+            if d == 0: break
+            d -= 1
+        if ch == "," and d == 0: out.append(""); continue
+        out[-1] += ch
+    return out[1] if len(out) > 1 else ""
+for f in sorted(glob.glob("scripts/*.gd")):
+    for m in re.finditer(r"(?<!\w)(?:ok|_result)\(", open(f, encoding="utf-8").read()):
+        w = re.fullmatch(r'\s*"(\w+)"', second(m.string, m.end()))
+        if w and w.group(1) not in known: bad += 1; print("%s: a button asks for a sound that does not exist: %s" % (f, w.group(1)))
 print("%d sounds, all from recordings" % len(have)); sys.exit(1 if bad else 0)

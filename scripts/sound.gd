@@ -37,7 +37,7 @@ func _pick(what: String) -> String:
 	var i := randi() % int(MANY[what]); if i == _old.get(what, -1): i = (i + 1) % int(MANY[what])
 	_old[what] = i; return "%s%d" % [what, i]
 func _ok(what: String) -> bool:
-	if not on or what in SILENT: return false
+	if not on or what in SILENT or not (MANY.has(what) or _bank.has(what)): return false
 	var now := Time.get_ticks_msec() / 1000.0; if now - _last.get(what, -9.0) < REST.get(what, 0.0): return false
 	_last[what] = now; return true
 ## Buttons and news.

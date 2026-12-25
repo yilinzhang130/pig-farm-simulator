@@ -92,7 +92,7 @@ func _tight_card(farm) -> void:
 	var c := card(Color("f3d3cb")); var v := col(6); c.add_child(v); add(c); v.add_child(text(T("The money runs out before your first pigs are ready"), 16, RED, true, true))
 	var l := text("", 14, INK, false, true); v.add_child(l); _live.append(func(): l.text = T("Cash and feed last about %s. The first pigs are ready in about %s.") % [clock(farm.runway() * 60.0), clock(farm.first_sale() * 60.0)])
 	if farm.s.loan <= 0.0: var n: int = farm.loan_need(); v.add_child(button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "main", 14))
-	var list: Array = farm.early_pigs(); if list: v.add_child(button(T("Sell the %d heaviest pigs now, %s") % [list.size(), cash(list.reduce(func(q, p): return q + farm.price(p), 0))], func(): ok(farm.sell_for_feed(), "truck"), "main" if farm.s.loan > 0.0 else "soft", 14)); v.add_child(text(T("They bring less than full-grown pigs, but they stop eating."), 13, DIM, false, true))
+	var list: Array = farm.early_pigs(); if list: v.add_child(button(T("Sell the %d heaviest pigs now, %s") % [list.size(), cash(list.reduce(func(q, p): return q + farm.price(p), 0))], func(): ok(farm.sell_for_feed(), "lorry"), "main" if farm.s.loan > 0.0 else "soft", 14)); v.add_child(text(T("They bring less than full-grown pigs, but they stop eating."), 13, DIM, false, true))
 	if not farm.s.auto.all: v.add_child(button(T("Let autopilot run the farm"), func(): farm.run_all(true); main.sound.play("chime"), "soft", 14))
 func open_money() -> void:
 	_open(T("Money"), func():

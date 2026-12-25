@@ -182,7 +182,7 @@ func _market() -> void:
 	super()
 func _sell_all(list: Array) -> void:
 	super(list); var farm = main.farm; if not farm.s.plant.open: return
-	var b := button("", func(): ok(farm.send(list.map(func(p): return p.id)), "truck"), "soft", 15); add(b); var t := text("", 13, Color("8a5520"), false, true); add(t)
+	var b := button("", func(): ok(farm.send(list.map(func(p): return p.id)), "lorry"), "soft", 15); add(b); var t := text("", 13, Color("8a5520"), false, true); add(t)
 	_live.append(func():
 		var why: String = farm.why_not_send(); var good: Array = list.filter(func(p): return p.kind == "pig" and p.ill == "" and p.case != "prolapse"); good.sort_custom(func(x, y): return farm.weight(x) > farm.weight(y)); good = good.slice(0, maxi(0, farm.plant_space())); b.disabled = why != "" or good.is_empty(); t.visible = why != ""; t.text = why
 		b.text = T("Send %d to your factory, about %s") % [good.size(), cash(good.reduce(func(n, p): return n + farm.pig_through(p), 0.0))] if good else T("Send them to your factory"))
