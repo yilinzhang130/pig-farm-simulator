@@ -3509,4 +3509,6 @@ const MAP := {
 	"Supplies is now Feed. Maize, soybean meal, wheat and local feeds have their own prices, and every age gets its own recipe. Your pigs keep eating as before until you change something.": "“物资”改成了“饲料”。玉米、豆粕、小麦和本地饲料各有各的价格，每个年龄段都有自己的配方。你不改，猪就照旧吃。",
 	"Kitchen scraps are gone from the shop. In China they are banned, because they can carry African swine fever.": "商店里不再卖泔水。中国禁止用泔水喂猪，因为它可能带有非洲猪瘟病毒。",
 	"Open Feed": "打开饲料",
+	# news for a farm on autopilot
+	"Supplies is now Feed. Maize, soybean meal, wheat and local feeds have their own prices, and every age gets its own recipe. Autopilot already picks the best ones for you.": "“物资”改成了“饲料”。玉米、豆粕、小麦和本地饲料各有各的价格，每个年龄段都有自己的配方。自动托管已经替你选好了。",
 }
