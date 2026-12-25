@@ -626,6 +626,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			sound.play("no"); var how: String = T("You carried %s into %s: no shower") % [d.ill, d.to] if d.you else T("%s carried %s into %s: no shower") % [d.name, d.ill, d.to]
 			if farm.s.hyg.rule != "every": ui.offer(how, T("Everybody showers"), func(): ui.ok(farm.set_showers("every"), "chime"))
 			else: ui.note(how)
+		"rescue": sound.play("no"); ui.offer((T("The bank pays your bills of %s and sends %d sacks of feed. It goes on your loan") % [ui.cash(d.sum), d.n]) if d.n else T("The bank pays your bills of %s. It goes on your loan") % ui.cash(d.sum), T("Open Money"), func(): ui._go(true); ui.open_money())
 		"tight": sound.play("no"); ui.offer(T("The money runs out before your first pigs are ready"), T("What can I do?"), func(): ui._go(true); ui.open_money())
 		"washed": sound.play("chime", -4.0); ui.note(T("%s is clean") % d.name)
 		"cut": sound.play("no"); ui.offer(T("The storm has cut the power to your barns"), T("Fix it"), ui.open_control)

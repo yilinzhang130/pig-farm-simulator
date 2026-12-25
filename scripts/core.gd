@@ -506,9 +506,11 @@ func steps() -> Array: return D.STEPS_MODERN if s.mode == "modern" else D.STEPS
 func goals() -> Array: return D.GOALS_MODERN if s.mode == "modern" else D.GOALS
 func loan_max() -> int: return D.LOANS[mini(s.grade, D.LOANS.size() - 1)]
 func borrow(n := 2000) -> String:
-	if s.loan > 0.0: return T("Pay back the current loan first")
 	if n > loan_max(): return T("The bank wants to see a bigger farm first")
-	s.money += n; s.loan = n * 1.1; _say("loan"); return ""
+	if n > loan_room() + 1: return T("Pay some of the current loan back first")
+	s.money += n; s.loan += n * 1.1; _say("loan"); return ""
+## What the bank would still lend, on top of what you already owe.
+func loan_room() -> int: return maxi(0, int(loan_max() - s.loan / 1.1 + 0.5))
 
 # ---------------------------------------------------------------- buying and moving pigs
 func _make_pig(kind: String, breed: String, r: int, age: float) -> Dictionary:

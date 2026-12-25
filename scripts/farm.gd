@@ -21,7 +21,7 @@ func _tick_business(dt: float) -> void:
 	var waiting := 0
 	for n in _needs: if n.job and not n.early and n.kind != "op" and not claimed.has(n.key): waiting += 1
 	s.backlog = lerpf(s.backlog, waiting, minf(1.0, dt / 40.0))
-	_tick_plant(dt); _tick_company(dt); _tick_rivals(dt)
+	_bank(dt); _tick_plant(dt); _tick_company(dt); _tick_rivals(dt)
 	_auto_t -= dt
 	if _auto_t <= 0.0: _auto_t = 2.0; _autopilot()
 	if s.grade < goals().size() and goal_parts().all(func(q): return q[1] >= 1.0):
@@ -385,10 +385,23 @@ func loan_max() -> int:
 	var worth := 0.0; if modern(): for p in s.pigs: if p.ill != "asf" and not p.mum: worth += price(p)
 	return maxi(super(), mini(40000, int(snappedf(worth * 0.4, 500.0))))
 func loan_sizes() -> Array:
-	var top := loan_max(); var out: Array = D.LOANS.filter(func(n): return n <= top)
-	if out.size() < 3 and top >= out[-1] * 1.2: out.append(top)
+	var top := int(snappedf(loan_room() - 249.0, 500.0)); var out: Array = D.LOANS.filter(func(n): return n <= top)
+	if out.size() < 3 and top >= 500 and (out.is_empty() or top >= out[-1] * 1.2): out.append(top)
 	return out
-func loan_need() -> int: return clampi(int(snappedf(burn() * clampf(first_sale() + 2.0, 5.0, 10.0) - s.money + 500.0, 500.0)), 2000, loan_max())
+func loan_need() -> int: return clampi(int(snappedf(burn() * clampf(first_sale() + 2.0, 5.0, 10.0) - s.money + 500.0, 500.0)), mini(2000, loan_room()), loan_room())
+## The last way back. A farm that has been below zero for a while gets a rescue plan: the bank takes over the minus, and the mill brings feed until
+## there is something to sell. All of it goes on the loan, so it is help, not a gift. Without this, a farm with hungry pigs and no cash never got out again.
+func _bank(dt: float) -> void:
+	if s.co.own or _mild or s.money >= 0.0: s.red_t = 0.0; return
+	s.red_t = s.get("red_t", 0.0) + dt
+	if s.red_t < D.RESCUE.wait: return
+	s.red_t = 0.0; var coming := 0.0
+	for t in s.trucks: if t.kind == "feed": coming += t.n
+	var mouths: int = s.pigs.filter(func(p): return not p.mum).size(); var eat: float = mouths * 0.38 if _barns.is_empty() else appetite()
+	var n := clampi(int(eat * clampf(first_sale() + 2.0, 3.0, 8.0) - s.sacks - coming), 0, maxi(0, int(store_max() - s.sacks - coming)))
+	var sum: float = -s.money + n * sack_price(); s.loan += sum * 1.1; s.money = 0.0; s.stats.spent += n * sack_price(); s.books.out.feed = s.books.out.get("feed", 0.0) + n * sack_price()
+	if n: _truck("feed", {"n": n}, D.DELIVERY)
+	_rep(-D.RESCUE.rep); _say("rescue", {"sum": sum, "n": n})
 ## The heaviest pigs that are not ready yet. They bring less than a full-grown pig, but they bring it now, and they stop eating.
 func early_pigs() -> Array:
 	var list: Array = s.pigs.filter(func(p): return p.kind == "pig" and not p.mum and not p.sale and not p.away and not p.out and p.ill == "" and p.op == "" and sound(p) and not waits(p) and not ready(p))

@@ -91,8 +91,8 @@ static var BOOK := {"sales": "Market sales", "contracts": "Contracts", "meat": "
 func _tight_card(farm) -> void:
 	var c := card(Color("f3d3cb")); var v := col(6); c.add_child(v); add(c); v.add_child(text(T("The money runs out before your first pigs are ready"), 16, RED, true, true))
 	var l := text("", 14, INK, false, true); v.add_child(l); _live.append(func(): l.text = T("Cash and feed last about %s. The first pigs are ready in about %s.") % [clock(farm.runway() * 60.0), clock(farm.first_sale() * 60.0)])
-	if farm.s.loan <= 0.0: var n: int = farm.loan_need(); v.add_child(button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "main", 14))
-	var list: Array = farm.early_pigs(); if list: v.add_child(button(T("Sell the %d heaviest pigs now, %s") % [list.size(), cash(list.reduce(func(q, p): return q + farm.price(p), 0))], func(): ok(farm.sell_for_feed(), "lorry"), "main" if farm.s.loan > 0.0 else "soft", 14)); v.add_child(text(T("They bring less than full-grown pigs, but they stop eating."), 13, DIM, false, true))
+	if farm.loan_room() >= 500: var n: int = farm.loan_need(); v.add_child(button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "main", 14))
+	var list: Array = farm.early_pigs(); if list: v.add_child(button(T("Sell the %d heaviest pigs now, %s") % [list.size(), cash(list.reduce(func(q, p): return q + farm.price(p), 0))], func(): ok(farm.sell_for_feed(), "lorry"), "main" if farm.loan_room() < 500 else "soft", 14)); v.add_child(text(T("They bring less than full-grown pigs, but they stop eating."), 13, DIM, false, true))
 	if not farm.s.auto.all: v.add_child(button(T("Let autopilot run the farm"), func(): farm.run_all(true); main.sound.play("chime"), "soft", 14))
 func open_money() -> void:
 	_open(T("Money"), func():
@@ -111,9 +111,13 @@ func open_money() -> void:
 			for k in names.slice(0, 7): var h := row(10); h.add_child(text(k, 14, INK, false, true)); h.add_child(text(T("%s, %d sold") % [cash(s.books.breeds[k].value / s.books.breeds[k].n), s.books.breeds[k].n], 14, DIM)); add(h)
 		head(T("Bank"))
 		if s.loan > 0: say(T("You owe %s. 15%% of each sale pays it back.") % cash(s.loan))
-		else:
-			say(T("Pay back 10% more than you borrow, from later sales. A bigger farm can borrow more.")); var h := row(6); add(h)
-			for n in farm.loan_sizes(): var b := button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "soft", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
+		var sizes: Array = farm.loan_sizes()
+		if s.loan <= 0: say(T("Pay back 10% more than you borrow, from later sales. A bigger farm can borrow more."))
+		elif sizes: say(T("The bank would lend you more, up to %s in all.") % cash(farm.loan_max()))
+		else: say(T("The bank will lend more once some of this is paid back, or once your pigs are worth more."), DIM, 13)
+		if sizes:
+			var h := row(6); add(h)
+			for n in sizes: var b := button(T("Borrow ") + cash(n), func(): ok(farm.borrow(n), "coin"), "soft", 13); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
 		if s.tab > 0: say(T("You also owe the feed mill %s. A quarter of each sale pays it back.") % cash(s.tab)),
 	func(): return "%d%d%d%d" % [main.farm.s.loan / 100, main.farm.s.tab / 100, main.farm.s.t / 4.0, main.farm.s.grade])
 

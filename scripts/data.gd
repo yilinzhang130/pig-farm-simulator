@@ -208,6 +208,8 @@ static var BUYERS := {
 
 const SACK_KG := 50.0
 const AID_WAIT := 120.0       # seconds between rescues from the neighbour
+const RESCUE := {"wait": 40.0, "rep": 1.5}      # how long a farm may be below zero before the bank steps in, and what it costs of the good name
+const STANDBY := 0.2          # an empty, washed barn has its fans turned down to this share of the power (an estimate)
 const CART := 10.0
 const STORE_PER_TILE := 12
 const MED_PRICE := 16

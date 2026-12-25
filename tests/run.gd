@@ -606,7 +606,7 @@ func t_diseases() -> void:
 	else: f.s.pigs[0].ill = "disco"; f.s.pigs[1].vac = {"balloon": [0.0, 1.0e9]}; f._fill(); ok(f.s.pigs[0].ill == "erysipelas" and f.s.pigs[1].vac.has("edema") and not f.s.pigs[1].vac.has("balloon"), "an older farm's illnesses become real ones")
 	finished += 1
 func _init() -> void:
-	var groups := ["tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
+	var groups := ["tight", "broke", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
 	var pick := OS.get_cmdline_user_args()
 	for g in groups:
 		if pick.is_empty() or pick.has(g):
@@ -679,6 +679,16 @@ func t_tight() -> void:
 	f.s.money = 40.0; f.s.sacks = 5.0; f.s.tab = f.tab_max(); f.s.trucks = []; for p in f.s.pigs: p.age = 95.0
 	f.s.cash_t = 0.0; var had: int = f.s.stats.sold; run(f, 60.0); ok(f.s.stats.sold > had, "with a loan already running it sells a few early (%d)" % (f.s.stats.sold - had)); var lost: int = f.s.stats.lost; run(f, 200.0); ok(f.s.stats.lost == lost, "and no pig starves")
 	finished += 1
+## A farm below zero always finds a way back, and the bank lends again while there is room under its limit.
+func t_broke() -> void:
+	var f = farm(); f.s.money = 100.0; ok(f.borrow(1000) == "" and f.borrow(1000) == "" and f.s.loan > 2199.0, "a second loan is fine, up to the limit"); ok(f.borrow(1000) != "" and f.loan_room() < 2, "and no further"); f._earn(2000.0); ok(f.loan_room() >= 250 and f.borrow(200) == "", "what you pay back can be borrowed again")
+	f = two_barns(); f.s.t = 100.0; f.s.money = -900.0; f.s.sacks = 0.0; f.s.tab = f.tab_max(); f.s.trucks = []; f.s.loan = 5000.0; for p in f.s.pigs: p.age = 95.0
+	for r in f.rooms_of("finish"): r.trough = 0.0
+	var said := []; f.event.connect(func(k, d): if k == "rescue": said.append(d)); run(f, 45.0)
+	ok(said.size() == 1 and f.s.loan > 5900.0 and f.s.money > -200.0, "after a while below zero the bank takes over the minus ($%d, loan $%d)" % [f.s.money, f.s.loan]); ok(said[0].n > 10, "and the pigs are fed again (%d sacks)" % (said[0].n if said else 0))
+	f.s.auto.merge({"feed": true, "sell": "ready"}, true); run(f, 600.0); ok(f.s.stats.sold >= 8 and f.s.money > 0.0, "so there is something to sell, and the farm is back above zero (%d sold, $%d)" % [f.s.stats.sold, f.s.money])
+	f = two_barns(); f._index(); var full: float = f.power_cost(); f.s.pigs = []; f._index(); for r in f.barns(): r.germs = 0.02; r.dry = 0.0
+	ok(f.power_cost() < full * 0.5, "an empty, washed barn uses little power (%.1f and %.1f a minute)" % [full, f.power_cost()]); finished += 1
 ## The same farm with and without showers. Everything else is equal.
 func t_hygsick() -> void:
 	var made := {}

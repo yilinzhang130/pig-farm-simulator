@@ -402,7 +402,8 @@ func smell() -> float:
 	return clampf((stink + s.muck.size() * 0.012) * (0.70 if not rooms_of("biogas").is_empty() else 1.0) * (0.65 if has_guard("hedge") else 1.0), 0.0, 1.0)
 
 # ---------------------------------------------------------------- power
-func power_cost() -> float: return barns().reduce(func(n, r): return n + r.w * r.h, 0) * D.POWER * (0.4 if not rooms_of("biogas").is_empty() else 1.0)
+## Nobody airs an empty barn: once it is washed and dry, most of it is switched off.
+func power_cost() -> float: return barns().reduce(func(n, r): return n + r.w * r.h * (1.0 if _by.has(r.id) or not clean(r) else D.STANDBY), 0.0) * D.POWER * (0.4 if not rooms_of("biogas").is_empty() else 1.0)
 func _storm() -> void:
 	if quiet or _barns.is_empty() or rng.randf() > D.CUT.chance: return
 	if has_guard("power"): _say("power_ok"); return
