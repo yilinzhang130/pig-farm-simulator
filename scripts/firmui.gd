@@ -24,6 +24,7 @@ func refresh() -> void:
 	super(); var farm = main.farm; var on := _firm_view(); var run: bool = farm.home_run(); var want := "firm" if on else "farm"
 	for k in FARM_BAR: _hud["bar_" + k].visible = not on and (k != "control" or farm.modern())
 	for k in FIRM_BAR: _hud["bar_" + k].visible = on
+	_hud.b_health.visible = not on      # it looks at the pigs of the old farm
 	if _mode != want:
 		_mode = want; for k in _heads: var q: Array = _heads[k] if not on else {"feed": [T("Pigs"), lines(T("All your pigs, on every site and on the old farm."))], "meds": [T("A minute"), lines(T("What the company earned or lost in a minute, lately. Floors sell in groups of 1,000, so it jumps."))], "rep": _heads.rep, "care": [T("People"), lines(T("Everybody who works for you."))]}[k]; _hud["u_" + k].text = q[0]; _hud[k].get_parent().tooltip_text = q[1]
 		_hud.top.reset_size.call_deferred()

@@ -475,7 +475,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_Q: yaw -= PI / 4
 			KEY_E: yaw += PI / 4
 			KEY_SPACE: toggle_pause()
-			KEY_H: ui.health_view()
+			KEY_H: if ui._hud.b_health.visible: ui.health_view()
 	elif e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: far *= 0.93
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: far *= 1.07
