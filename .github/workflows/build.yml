@@ -16,15 +16,19 @@ jobs:
     name: Rule tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
     steps:
       - uses: actions/checkout@v4
       - name: Get Godot
         run: bash tools/get_godot.sh "$RUNNER_TEMP/godot"
-      - name: Run every rule test
+      - name: Run a quarter of the rule tests
         run: |
           G="$RUNNER_TEMP/godot/godot"
           "$G" --headless --path . --import > /dev/null 2>&1 || true
-          JOBS=4 LIMIT=400 bash tests/all.sh "$G" > rules.txt 2>&1 || true
+          PART=${{ matrix.part }} JOBS=4 LIMIT=400 bash tests/all.sh "$G" > rules.txt 2>&1 || true
           grep -E 'FAIL|ERROR|exit [1-9]' rules.txt || true
           echo "$(grep -c '^== ' rules.txt) groups, $(grep -oE '^[0-9]+ checks' rules.txt | awk '{n+=$1} END {print n}') checks"
           ! grep -qE 'FAIL|exit [1-9]' rules.txt
@@ -92,10 +96,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
-          run() { "$GAME" --resolution 960x570 "$@" -- --play="$HERE/tests/smoke.gd" --out="$HERE/drawn.txt" || true; }
+          run() { "${screen[@]}" "$GAME" --resolution 960x570 "$@" -- --play="$HERE/tests/smoke.gd" --out="$HERE/drawn.txt" || true; }
           case "$RUNNER_OS" in
             Windows) run --rendering-driver d3d12;;
-            Linux) export -f run; xvfb-run -a -s "-screen 0 1280x800x24" bash -c run;;
+            Linux) screen=(xvfb-run -a -s "-screen 0 1280x800x24"); run;;
             *) run;;
           esac
           cat drawn.txt; grep -q ': 0 failed' drawn.txt

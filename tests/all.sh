@@ -1,5 +1,6 @@
 #!/bin/bash
 # Runs every rule-test group side by side, eight at a time, slowest first. Usage: tests/all.sh [path to Godot]
+# PART=2/4 runs only the second quarter of the groups, JOBS sets how many run at once.
 cd "$(dirname "$0")/.." || exit 1
 G="${1:-${GODOT:-$PWD/../engine/app/Godot.app/Contents/MacOS/Godot}}"
 export G
@@ -13,4 +14,5 @@ one() {
 }
 export -f one
 printf '%s\n' hygsick planmodern rivauto planmodern2 planmodern3 planmodern4 planmodern5 planmodern6 planmodern7 planmodern8 vetauto coauto coill company comoney copeople coaway rivals tight hygiene hygrules rivmatter rivacts rivshow rivaway plans plans2 plans3 plans4 plans5 plans6 plans7 plans8 breeds strengths small plantauto plant plantline plantsend plantfever plantold vetmodern quarantine labour surgery beds medicine heat piglets embryo dealer surgeon vetold ears smart autopilot nofreeze autosales lastones outbreak lazy barns solid hands space inspector village diseases sharing climate tech contracts prices goals build growth hunger mothers fathers health selling helpers money away year weather market festival escape catch rescue oldsave |
+  awk -v p="${PART:-1/1}" 'BEGIN { split(p, a, "/") } NR % a[2] == a[1] % a[2]' |
   xargs -P "${JOBS:-8}" -I{} bash -c 'one {}'

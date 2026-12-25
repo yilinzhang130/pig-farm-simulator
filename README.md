@@ -41,6 +41,7 @@ Unpack the file and open the game. There is nothing to install.
 
 - **Windows:** choose *More info*, then *Run anyway*.
 - **Mac:** try to open it once, then go to *System Settings › Privacy & Security* and choose *Open Anyway*.
+- **Linux:** Chinese text needs a Chinese font on the computer, such as Noto Sans CJK.
 
 It needs a graphics card with Vulkan, Direct3D 12 or Metal. Smooth play has only been measured on an Apple M4 Mac, at 61 pictures a second with 538 pigs. Reports from other computers are very welcome.
 
