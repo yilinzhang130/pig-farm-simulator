@@ -223,7 +223,15 @@ func moves() -> Array:
 	if not s.auto.mix: for a in feed_advice().slice(0, 1): add.call("feed", 4.2 if advice_cost(a) == 0.0 else 5.4, advice_text(a), T("Worth about %s a month.") % _money(a.save), advice_cost(a), ["feed", a], "feed")
 	# When the purse is empty
 	if tight() and loan_room() >= 500: add.call("loan", 1.5, T("Borrow %s from the bank") % _money(loan_need()), T("The money runs out before your pigs are ready. You pay it back out of what you sell."), 0, ["loan"], "money")
+	# Whoever can pay for nothing at all can still work for somebody else
+	if can_lend() and not out.any(func(q): return q.can and q.id != "ring"): add.call("lend", 9.0, T("Lend a hand on another farm"), T("Back in a minute and a half. Your own farm has two hands less."), 0, ["lend"], "", "", "+" + _money(D.LEND[s.mode]))
 	out.sort_custom(func(x, y): return x.rank + (0.0 if x.can else 20.0 + (minf(900.0, x.wait) if x.wait >= 0.0 else 900.0) / 60.0) < y.rank + (0.0 if y.can else 20.0 + (minf(900.0, y.wait) if y.wait >= 0.0 else 900.0) / 60.0)); return out
+func can_lend() -> bool: return not s.staff.any(lent) and not _fever_near() and (_idle_helper() != null or s.staff.size() == 1)
+func _lend() -> String:
+	if not can_lend(): return T("We need everybody here")
+	var w = _idle_helper(); if w == null: w = s.staff[0]
+	_drop_job(w); w.lent = s.t + D.LEND.secs; w.path = []; w.goal = null; _earn(D.LEND[s.mode], "calls")
+	_say("ring_done", {"k": "lend", "key": "", "text": T("%s: off to help on another farm") % w.name, "cash": D.LEND[s.mode]}); return ""
 ## Steps of the plan that wait for something else first, usually for technology.
 func _plan_waits(q: Dictionary) -> bool:
 	match q.kind:
@@ -262,6 +270,7 @@ func do_move(m: Dictionary) -> String:
 		"plant": return start_plant()
 		"loan": return borrow(loan_need())
 		"feed": return take_advice(a[1])
+		"lend": return _lend()
 		"permit":
 			var left: Array = permit_needs(a[1]).filter(func(q): return not q.ok); if left.is_empty(): return ask_permit(a[1])
 			left.sort_custom(_easier); return permit_step(left[0].do)
@@ -307,14 +316,14 @@ func more_choices() -> Array:
 		if m.id in ["sell", "deal", "mate", "group", "plan", "upgrade", "tech", "plant", "company"]: continue
 		out.append(["call" if m.id == "ring" else m.id, "" if m.can else "goal" if m.no else "money"])
 	return out
-## What costs nothing: the telephone, and pigs of another company in a barn that stands empty.
+## What costs nothing: the telephone, pigs of another company in a barn that stands empty, and a day of work for somebody else.
 func play_free() -> bool:
 	if s.ring.now: _auto_call(); return true
-	for m in moves(): if m.id == "raise" and m.can and do_move(m) == "": return true
+	for m in moves(): if m.id in ["raise", "lend"] and m.can and do_move(m) == "": return true
 	return false
 ## Takes the best step that leaves enough money.
 func play_more(keep: float) -> bool:
 	for m in moves():
-		if not m.can or m.id in ["ring", "loan", "sell", "deal", "mate", "group", "plan"] or m.cost > 0 and s.money < m.cost + keep: continue
+		if not m.can or m.id in ["ring", "loan", "sell", "deal", "mate", "group", "plan", "lend"] or m.cost > 0 and s.money < m.cost + keep: continue
 		if do_move(m) == "": return true
 	return false

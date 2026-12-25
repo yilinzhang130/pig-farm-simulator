@@ -5,11 +5,12 @@ extends SceneTree
 ##   poor:    buys whatever it can afford at once, never borrows, never signs a contract. Most new players start like this.
 ##   average: follows the farm plan and keeps some money back, borrows when the money gets tight, signs contracts it can fill.
 ##   card:    does what the card at the left of the screen says, whatever it is. It shows how good that advice is.
+##   auto:    watches, with everything on autopilot.
 ##   rich:    starts with three times the money, on full autopilot, and spends what is left on whatever is still for sale.
 ## MODE=modern plays the modern farm. Every five seconds it asks: which steps forward could I take right now?
 const D = preload("res://scripts/data.gd")
 const Farm = preload("res://scripts/choices.gd")
-const SMALL := ["sell", "father", "contract", "visitor", "rival"]      # answers and chores: something to do, but the farm does not grow by it
+const SMALL := ["sell", "father", "contract", "visitor", "rival", "lend"]      # answers and chores: something to do, but the farm does not grow by it
 var f
 var _room_ok := {}
 var _room_key := -1
@@ -17,7 +18,8 @@ func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var breed := a[0]; var who := a[1]; var mins := int(a[2]); var mode := "modern" if OS.get_environment("MODE") == "modern" else "village"
 	f = Farm.new(); f.new_farm(breed, int(a[3]), mode); f.max_step = 0.25; f.solid = OS.get_environment("SOLID") == "1"
 	if a.size() > 4: var h := FileAccess.open(a[4], FileAccess.READ); h.get_double(); f.unpack(h.get_buffer(h.get_length() - 8)); mode = f.s.mode
-	if who == "rich": f.s.money *= 3.0; f.run_all(true)
+	if who == "rich": f.s.money *= 3.0
+	if who in ["rich", "auto"]: f.run_all(true)
 	var goals := []; f.event.connect(func(k, _d): if k == "won": goals.append("%.0f" % (f.s.t / 60.0)))
 	var chores := 0; var spans := []; var now := {"why": "", "from": 0.0}; var none := {}; var idle := 0; var looks := 0; var per := []; var cell := 0; var poor_t := 0.0; var tight: Array = [0]
 	for sec in mins * 60:
@@ -41,7 +43,7 @@ func _init() -> void:
 	if now.why: spans.append([f.s.t - now.from, now.why, now.from / 60.0])
 	spans.sort_custom(func(x, y): return x[0] > y[0]); var parts := []
 	for k in none: parts.append("%s %d%%" % [k, none[k] * 100 / looks])
-	print("%-11s %-7s %-7s nothing to do %3d%%, only chores %3d%% of %d min (%s) | goals at %s | sold %d money %d pigs %d rooms %d | under $300 for %d min | longest: %s" % [breed, who, mode, idle * 100 / looks, chores * 100 / looks, mins, ", ".join(parts), "/".join(goals), f.s.stats.sold, f.s.money, f.s.pigs.size(), f.s.rooms.size(), poor_t / 60.0, "; ".join(spans.slice(0, 4).map(func(q): return "%.1f min from minute %.0f (%s)" % [q[0] / 60.0, q[2], q[1]]))])
+	print("%-11s %-7s %-7s nothing to do %3d%%, only chores %3d%% of %d min (%s) | goals at %s | sold %d money %d worth %d pigs %d rooms %d | under $300 for %d min | longest: %s" % [breed, who, mode, idle * 100 / looks, chores * 100 / looks, mins, ", ".join(parts), "/".join(goals), f.s.stats.sold, f.s.money, f.worth() if f.has_method("worth") else f.s.money, f.s.pigs.size(), f.s.rooms.size(), poor_t / 60.0, "; ".join(spans.slice(0, 4).map(func(q): return "%.1f min from minute %.0f (%s)" % [q[0] / 60.0, q[2], q[1]]))])
 	print("            ", "".join(per)); if OS.get_environment("SHOW"): print("            ", choices())
 func _spot(kind: String, z: Vector2i) -> bool:
 	var k: int = f.s.rooms.size() * 1000 + f.s.rooms.reduce(func(n, r): return n + r.id, 0)

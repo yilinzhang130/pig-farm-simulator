@@ -1281,7 +1281,9 @@ func _drop_job(w) -> void:
 func _tend(w, p, how: String, dt: float, speed: float) -> bool:
 	var b := Body.of(self, p); var c := Vector2(p.x, p.y); var me := Vector2(w.x, w.y); var on := Body.fwd(p); var side := Vector2(on.y, -on.x); var to: Vector2; var r = room(p.room)
 	if how == "side":
-		var k := 1.0 if side.dot(me - c) > 0.0 else -1.0; to = c + side * k * (b.x + 0.25) + on * b.z * 0.5
+		# Once somebody picked a side of the pig, they keep to it. Changing it at every step means walking back and forth on the spot.
+		var over := side.dot(me - c); if w.get("side_id", 0) != p.id or over * w.side < -0.6: w.side_id = p.id; w.side = 1.0 if over > 0.0 else -1.0
+		var k: float = w.side; to = c + side * k * (b.x + 0.25) + on * b.z * 0.5
 		if r and not Rect2(r.x, r.y, r.w, r.h).grow(-0.25).has_point(to): to = c - side * k * (b.x + 0.25) + on * b.z * 0.5
 	else: to = c + on * (b.y - (0.36 if how == "rear" else 0.24))
 	if r: to = to.clamp(Vector2(r.x + 0.22, r.y + 0.22), Vector2(r.x + r.w - 0.22, r.y + r.h - 0.22))

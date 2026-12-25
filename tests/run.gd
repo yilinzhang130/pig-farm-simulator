@@ -475,7 +475,7 @@ func _planmodern(some: Array) -> void:
 		ok(f.plan_steps().all(func(q): return q.done), "%s: the modern plan can be finished (%s: %s)" % [b, at, why]); ok(f.has_surgeon() and f.theatre() != null and f.s.tech.has("embryo"), "%s: with a surgeon, a surgery room and embryos" % b)
 	finished += 1
 func t_goals() -> void:
-	var f = auto_farm(); var won := []; f.event.connect(func(k, d): if k == "won": won.append(d.goal.name)); f.s.money = 10500.0; f.s.stats.sold = 41; f.s.rep = 61.0; run(f, 1.0); ok(f.s.won and f.s.grade == 1 and won.size() == 1, "the licence is the first goal")
+	var f = auto_farm(); var won := []; f.event.connect(func(k, d): if k == "won": won.append(d.goal.name)); f.s.money = 32000.0; f._worth_t = -1.0; f.s.stats.sold = 41; f.s.rep = 61.0; run(f, 1.0); ok(f.s.won and f.s.grade == 1 and won.size() == 1, "the licence is the first goal")
 	ok(f.goal_parts().size() == 5 and f.loan_max() == 5000, "then a bigger goal and a bigger loan"); f.s.money = 90000.0; f._worth_t = -1.0; f.s.stats.sold = 150; f.s.rep = 80.0; f.s.deals_done = 3; for k in ["line", "barn", "robot", "climate"]: f.s.tech[k] = true
 	run(f, 1.0); ok(f.s.grade == 2, "the second goal counts technology and contracts")
 	finished += 1
@@ -606,6 +606,27 @@ func t_diseases() -> void:
 	else: f.s.pigs[0].ill = "disco"; f.s.pigs[1].vac = {"balloon": [0.0, 1.0e9]}; f._fill(); ok(f.s.pigs[0].ill == "erysipelas" and f.s.pigs[1].vac.has("edema") and not f.s.pigs[1].vac.has("balloon"), "an older farm's illnesses become real ones")
 	finished += 1
 
+# ---------------------------------------------------------------- land and feed, guests and illness: where the two halves of the game meet
+func t_joint() -> void:
+	var f = feed_farm(); quiet(f); f.s.epi.next = 1.0e9; f.s.epi.fmd_t = 1.0e9
+	# Your own maize goes in as maize
+	f._even_out(); var m0: float = f.s.food.store.get("maize", 0.0); var soy: float = f.s.food.store.soy; var all: float = f.s.sacks; f.s.money = 1.0e5; ok(f.take_land("terrace", "own") == "" and f.sow("terrace", "maize") == "", "maize is sown")
+	while f.store_max() < 150.0: ok(f.auto_build("feed", Vector2i(4, 4)) == "", "a larger store")
+	f._harvest("terrace"); var got: float = f.s.sacks - all; f._even_out(); ok(got > 20.0 and absf(f.s.food.store.maize - m0 - got) < 0.1 and absf(f.s.food.store.soy - soy) < 0.1 and absf(_sum(f) - f.s.sacks) < 0.05, "the harvest is maize, not a mix (%d sacks)" % got)
+	var mix: Dictionary = f.order_mix(20.0); ok(mix.get("soy", 0.0) > mix.get("maize", 0.0), "so the next order brings mostly soybean meal"); f.s.food.price.maize = 24.0; var dear: float = f.crop_gain("terrace", "maize"); f.s.food.price.maize = 8.0; ok(f.crop_gain("terrace", "maize") < dear, "and dear maize makes the field worth more")
+	# The next step knows feed advice
+	f = feed_farm("large_white", 14, 150.0); quiet(f); var tips: Array = f.feed_advice(); ok(not tips.is_empty(), "there is feed advice"); var step: Array = f.moves().filter(func(q): return q.id == "feed"); ok(step.size() == 1 and step[0].title == f.advice_text(tips[0]), "the next step says so too")
+	ok(f.do_move(step[0]) == "" and (f.moves().filter(func(q): return q.id == "feed").is_empty() or f.advice_text(f.feed_advice()[0]) != step[0].title), "one click does it"); f.s.auto.mix = true; ok(f.moves().all(func(q): return q.id != "feed"), "autopilot does it alone")
+	# Pigs of another company
+	f = feed_farm(); quiet(f); f.s.epi.next = 1.0e9; f.s.epi.fmd_t = 1.0e9; f._appetites(); var eat: float = f.eaten(); f.s.money = 1.0e5; ok(f.auto_build("grow", Vector2i(5, 5)) == "", "an empty pen"); var r: Dictionary = f.raise_rooms()[-1]; run(f, 1.0); var o: Dictionary = f.s.raise.offers[0]
+	ok(f.take_in(o.id, r.id) == "", "pigs of another company come"); f._appetites(); ok(absf(f.eaten() - eat) < eat * 0.05, "they do not eat your feed"); var g: Dictionary = f.s.pigs.filter(func(p): return f.guest(p))[0]
+	f.set_recipe("grow", "cheap"); f.set_recipe("young", "cheap"); f.set_recipe("finish", "cheap"); ok(f.feed_growth(g, r) == 1.0 and f.feed_risk(g, r) == 1.0, "nor follow your recipes"); ok(f.protected(g, "pcv") and f.protected(g, "fmd"), "they bring their papers"); run(f, 30.0)
+	g.safe = 0.0; g.vac = {}; f._catch(g, "fmd", {"way": "air"}); f.s.epi.fmd = {"stage": "here", "left": 60.0, "told": true, "lost": 0, "paid": 0}; ok(f.report_fmd() == "" and f.s.epi.ban > 0.0, "foot-and-mouth is reported"); var n: int = f.s.raise.jobs.size(); var fines: float = f.s.books.out.get("fines", 0.0); f._tick_job(f.s.raise.jobs[0]) if n else null; ok(f.s.books.out.get("fines", 0.0) == fines, "nobody pays a fine for pigs the vets took")
+	# Two herds
+	f = feed_farm(); quiet(f); f.s.money = 1.0e6; ok(f.take_land("south", "own") == "", "the field across the road"); while f.rooms_on("south").is_empty() and f.auto_build("grow", Vector2i(5, 5)) == "": pass
+	var far: Dictionary = f.rooms_on("south")[0]; ok(not f._same_air(far, f.s.rooms[0]) and f._same_air(f.s.rooms[0], f.s.rooms[1]), "air does not carry illness across the road"); var w: Dictionary = f.s.staff[0]; w.scour = f.s.rooms[0].id; w.job = {"room": far.id, "kind": "clean", "key": "x"}; f._job_done(w); ok(w.scour == 0, "nor do boots"); w.job = null
+	# A student never treats foot-and-mouth
+	f = feed_farm(); quiet(f); var p: Dictionary = f.s.pigs[0]; p.ill = "fmd"; f.s.pigs[1].ill = "flu"; f.s.pigs[1].dies = true; f.s.ring.now = {"k": "student", "id": 1, "n": 5, "cash": 10, "left": 20.0}; f.answer_call("yes"); ok(p.ill == "fmd" and f.s.pigs[1].ill == "" and not f.s.pigs[1].dies, "a vet student leaves foot-and-mouth to the law"); finished += 1
 # ---------------------------------------------------------------- land, raising pigs, permits, the telephone
 func quiet(f) -> void: f.s.weather = {"kind": "clear", "left": 9.0e6}; f.s.care.plague_t = 1.0e9; f.s.care.visit_t = 1.0e9; f.s.care.ask_t = 1.0e9; f.s.ring.next = 1.0e9
 func t_land() -> void:
@@ -720,6 +741,13 @@ func t_moves() -> void:
 	# Out of land, out of money
 	var f = modern(); quiet(f); while f.auto_build("finish", Vector2i(8, 6)) == "": pass
 	ok(f.moves().any(func(q): return q.id == "land" and q.can) and f.moves().any(func(q): return q.id == "upgrade"), "a full yard: more land, or better barns"); f.s.money = 5.0; f.s.raise.t = 0.0; run(f, 1.0); f.s.money = -120.0; ok(f.moves().any(func(q): return q.id == "raise" and q.can), "less than no money: pigs of another company"); ok(f.do_move(f.moves().filter(func(q): return q.id == "raise")[0]) == "" and f.s.money > 100.0, "who pay at once"); f.s.money = -120.0; ok(f.moves()[0].can, "and the first line can be done now: " + f.moves()[0].title)
+	# Nothing to sell, nothing to buy, no pen free: work for somebody else
+	f = farm(); quiet(f); f.s.money = -20.0; f.s.ring.now = {}
+	for r in f.s.rooms.duplicate(): if r.kind == "grow": f.s.rooms.erase(r)
+	f.s.pigs.clear(); f._index(); f.s.offers = []; var way: Array = f.moves().filter(func(q): return q.can)
+	ok(way.size() == 1 and way[0].id == "lend", "nothing left: lend a hand (%s)" % str(way.map(func(q): return q.id)))
+	if way: ok(f.do_move(way[0]) == "" and f.s.money > 30.0 and f.s.staff.any(f.lent), "it pays at once"); ok(not f.can_lend(), "one at a time")
+	run(f, 85.0); ok(not f.s.staff.any(f.lent), "and back home again")
 	ok(f.secs_to(f.s.money) == 0.0 and f.secs_to(1.0e9) == -1.0, "it knows what is out of reach"); finished += 1
 func t_worth() -> void:
 	var f = modern(); quiet(f); f.s.money = 50000.0; f._worth_t = -1.0; var a: float = f.worth(); f.auto_build("finish", Vector2i(8, 6)); f._worth_t = -1.0; ok(absf(f.worth() - a) < 60.0, "a new barn does not make you poorer (%d, %d)" % [a, f.worth()]); f._worth_t = -1.0; a = f.worth(); f.take_land("meadow", "own"); f._worth_t = -1.0; ok(absf(f.worth() - a) < 5.0, "nor does land"); f.borrow(3000); f._worth_t = -1.0; ok(absf(f.worth() - a) < 5.0, "and borrowed money does not make you richer")
@@ -731,7 +759,7 @@ func t_growauto() -> void:
 	var e = Farm.new(); e.new_farm("duroc", 4, "modern"); e.run_all(true); for k in ["land", "raise", "permit", "calls"]: e.s.auto[k] = false
 	e.max_step = 0.5; e.solid = false; e.s.money = 160000.0; run(e, 420.0); ok(e.s.land.is_empty() and e.s.raise.n.jobs == 0 and e.permits() == 0 and e.s.ring.paid == 0, "and does none of it when it is switched off"); finished += 1
 func _init() -> void:
-	var groups := ["broke", "land", "fields", "sides", "better", "raise", "permits", "calls", "moves", "worth", "growauto", "spread", "newills", "footmouth", "shots", "feed", "feedbuy", "scraps", "feedadvice", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
+	var groups := ["joint", "broke", "land", "fields", "sides", "better", "raise", "permits", "calls", "moves", "worth", "growauto", "spread", "newills", "footmouth", "shots", "feed", "feedbuy", "scraps", "feedadvice", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
 	var pick := OS.get_cmdline_user_args()
 	for g in groups:
 		if pick.is_empty() or pick.has(g):
