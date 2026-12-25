@@ -1,0 +1,121 @@
+name: Build and check the downloads
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  rules:
+    name: Rule tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: bash tools/get_godot.sh "$RUNNER_TEMP/godot"
+      - name: Run every rule test
+        run: |
+          G="$RUNNER_TEMP/godot/godot"
+          "$G" --headless --path . --import > /dev/null 2>&1 || true
+          JOBS=4 LIMIT=400 bash tests/all.sh "$G" > rules.txt 2>&1 || true
+          grep -E 'FAIL|ERROR|exit [1-9]' rules.txt || true
+          echo "$(grep -c '^== ' rules.txt) groups, $(grep -oE '^[0-9]+ checks' rules.txt | awk '{n+=$1} END {print n}') checks"
+          ! grep -qE 'FAIL|exit [1-9]' rules.txt
+
+  build:
+    name: Build for Windows, Mac and Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot and its export files
+        run: bash tools/get_godot.sh "$RUNNER_TEMP/godot" templates
+      - name: Build
+        run: |
+          G="$RUNNER_TEMP/godot/godot"; mkdir -p build/windows build/linux out
+          "$G" --headless --path . --import
+          "$G" --headless --path . -s tools/licences.gd -- "$PWD/build/LICENSES.txt"
+          "$G" --headless --path . --export-release Windows "$PWD/build/windows/Pig Farm Simulator.exe"
+          "$G" --headless --path . --export-release Linux "$PWD/build/linux/pig-farm-simulator.x86_64"
+          "$G" --headless --path . --export-release macOS "$PWD/out/pig-farm-simulator-mac.zip"
+          test -s build/LICENSES.txt
+          cp build/LICENSES.txt build/windows/; cp build/LICENSES.txt build/linux/
+          (cd build && zip -q ../out/pig-farm-simulator-mac.zip LICENSES.txt)
+          (cd build/windows && zip -q -9 ../../out/pig-farm-simulator-windows.zip ./*)
+          (cd build/linux && tar czf ../../out/pig-farm-simulator-linux.tar.gz ./*)
+          ls -la build/windows build/linux out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          path: out
+          retention-days: 7
+
+  try:
+    name: Start it on ${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: got
+      - name: Unpack it like a player would
+        run: |
+          mkdir game; cd game
+          case "$RUNNER_OS" in
+            Windows) 7z x ../got/pig-farm-simulator-windows.zip > /dev/null; echo "GAME=$PWD/Pig Farm Simulator.exe" >> "$GITHUB_ENV"; echo "HERE=$(cygpath -m "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV";;
+            macOS) ditto -x -k ../got/pig-farm-simulator-mac.zip .; codesign --verify --deep --strict "Pig Farm Simulator.app" && echo "signature is intact"; echo "GAME=$PWD/Pig Farm Simulator.app/Contents/MacOS/Pig Farm Simulator" >> "$GITHUB_ENV"; echo "HERE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV";;
+            Linux) tar xzf ../got/pig-farm-simulator-linux.tar.gz; echo "GAME=$PWD/pig-farm-simulator.x86_64" >> "$GITHUB_ENV"; echo "HERE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"; sudo apt-get update -qq; sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1 libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-noto-cjk > /dev/null;;
+          esac
+          ls
+      - name: Play for a few minutes without a screen
+        run: |
+          "$GAME" --headless -- --play="$HERE/tests/smoke.gd" --out="$HERE/smoke.txt" || true
+          cat smoke.txt; grep -q ': 0 failed' smoke.txt
+      - name: Draw a real picture
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          run() { "$GAME" --resolution 960x570 "$@" -- --play="$HERE/tests/smoke.gd" --out="$HERE/drawn.txt" || true; }
+          case "$RUNNER_OS" in
+            Windows) run --rendering-driver d3d12;;
+            Linux) export -f run; xvfb-run -a -s "-screen 0 1280x800x24" bash -c run;;
+            *) run;;
+          esac
+          cat drawn.txt; grep -q ': 0 failed' drawn.txt
+
+  publish:
+    name: Put them on the release page
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [rules, try]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd out && sha256sum ./* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" out/* --title "养猪场模拟器 Pig Farm Simulator ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
