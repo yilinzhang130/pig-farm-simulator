@@ -105,7 +105,8 @@ func play() -> void:
 	await sign_for("feed"); await ok("the trough gets filled", await until(func(): return done("feed"), 40))
 	await press("Build"); await press("from $376"); await drag(screen(15.5, 12.5), screen(17.5, 14.5)); await ok("a mother pen is built", done("mother_pen"))
 	await press("Buy pigs"); await press("Mothers"); await press("Buy for"); await ok("a mother is ordered", done("mother")); await key(KEY_ESCAPE)
-	await press("Feed"); var before: int = main.farm.s.trucks.size(); await press("50 for"); await ok("feed is ordered", main.farm.s.trucks.size() == before + 1); await key(KEY_ESCAPE)
+	await press("Feed"); var feeds := func() -> int: return main.farm.s.trucks.filter(func(q): return q.kind == "feed").size()
+	var before: int = feeds.call(); await press("50 for"); await ok("feed is ordered", feeds.call() == before + 1); await key(KEY_ESCAPE)
 	# Pick myself up and drop myself in the pen
 	await until(func(): return Rect2(360, 100, 660, 600).has_point(main.cam.unproject_position(Vector3(main.farm.s.staff[0].x, 0.75, main.farm.s.staff[0].y))), 60)   # not behind a menu
 	Engine.time_scale = 1.0; await wait(1)
@@ -238,7 +239,9 @@ func old() -> void:
 	var from := OS.get_environment("OLD_SAVE"); DirAccess.copy_absolute(from, ProjectSettings.globalize_path(main.save_path)); main.ui.title(true); await wait(20); await press("Continue"); await wait(10); var f = main.farm
 	await ok("the old farm opens", main.playing and f.s.rooms.size() > 3); print("      %d rooms, %d pigs, %d people, $%d, day %.0f, goal %d" % [f.s.rooms.size(), f.s.pigs.size(), f.s.staff.size(), f.s.money, f.s.day, f.s.grade]); await rest(1.0); await snap("r1_old")
 	if not words(main.ui).contains("What is new"): await press("Back to work"); await wait(5)
-	await ok("it says what is new", words(main.ui).contains("What is new on your farm")); await snap("r2_new"); var still: float = f.s.t; await rest(0.5); await ok("the farm waits while I read", f.s.t == still); await press("Not now" if words(main.ui).contains("Open Rivals") or words(main.ui).contains("Open Feed") else "Show me the plan" if words(main.ui).contains("Show me the plan") else "Open Technology" if words(main.ui).contains("Open Technology") else "Not now"); await wait(5); await press("Plan"); await wait(5); await ok("the plan opens", main.ui._title.text.contains("plan") or main.ui._panel.visible); await snap("r3_plan"); await key(KEY_ESCAPE)
+	await ok("it says what is new", words(main.ui).contains("What is new on your farm")); await snap("r2_new"); var still: float = f.s.t; await rest(0.5); await ok("the farm waits while I read", f.s.t == still); await press("Not now" if words(main.ui).contains("Open Rivals") or words(main.ui).contains("Open Feed") else "Show me the plan" if words(main.ui).contains("Show me the plan") else "Open Technology" if words(main.ui).contains("Open Technology") else "Not now"); await wait(5)
+	if words(main.ui._over).contains("Your farm can grow again"): await snap("r2_new2"); await press("Later"); await wait(5)      # one piece of news after another
+	await ok("then the farm goes on", not main.ui.reading and main.news.is_empty()); await press("Plan"); await wait(5); await ok("the plan opens", main.ui._title.text.contains("plan") or main.ui._panel.visible); await snap("r3_plan"); await key(KEY_ESCAPE)
 	var gone: int = f.s.stats.lost; var sold: int = f.s.stats.sold; var had: float = f.s.money; if not f.s.auto.all: await press("Autopilot"); await press("Run everything for me"); await key(KEY_ESCAPE)
 	Engine.time_scale = 12.0; var t0: float = f.s.t; await until(func(): return f.s.t > t0 + 150.0, 170); Engine.time_scale = 1.0; await wait(10); await snap("r4_later")
 	await ok("autopilot carries the old farm on", f.s.stats.sold > sold or (f.s.money + f.s.sacks * f.sack_price() > had + 200.0 and f.s.stats.lost - gone < 5 and f.s.pigs.filter(func(p): return p.hunger > 0.6).size() < 10)); print("      2.5 minutes later: %d rooms, %d pigs, $%d, sold %d more, lost %d" % [f.s.rooms.size(), f.s.pigs.size(), f.s.money, f.s.stats.sold - sold, f.s.stats.lost - gone])
