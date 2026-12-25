@@ -94,8 +94,8 @@ func resume() -> void:
 	elif farm.came_from < 10: ui.whats_new_rivals()
 	ui.reading = farm.came_from < 10
 	if farm.came_from < 9: ui.also_rivals()
-	if farm.came_from >= 10 and not farm.s.tips.has("new_land"): ui.whats_new_land(); ui.reading = true
-	elif farm.came_from >= 10 and not farm.s.co.home.asked and farm.why_not_hand_over() == "": ui.whats_new_firm(); ui.reading = true
+	if farm.came_from >= 10 and not farm.s.co.home.asked and farm.why_not_hand_over() == "": ui.whats_new_firm(); ui.reading = true
+	elif farm.came_from >= 10 and not farm.s.tips.has("new_land"): ui.whats_new_land(); ui.reading = true
 	farm.s.tips.new_land = true
 func _begin() -> void:
 	playing = true; paused = false; go("farm"); Scenery.modern(farm.s.mode == "modern"); redraw(); focus = Vector3(11, 0, 13); far = 31.0

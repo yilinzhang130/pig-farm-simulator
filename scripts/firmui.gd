@@ -51,7 +51,7 @@ func biggest() -> int:
 func ask_home() -> void:
 	var farm = main.farm; var why: String = farm.why_not_hand_over(); if why: ok(why); return
 	_dialog(T("Your company has outgrown the old farm"), [T("The old farm makes about %s a minute. Your company makes %s.") % [cash(farm.home_profit()), cash(farm.co_profit())], T("Give it a manager, and it runs by itself: feeding, medicine, breeding, selling, contracts and building. Its messages stay there."), T("From then on your screen shows the whole company, with goals and menus of its own. You can visit the old farm whenever you like, and take it back.")],
-		[[T("Give it a manager"), func(): if ok(farm.hand_over(), "chime"): _again_soon(); see(biggest()), "green"], [T("Not yet"), func(): farm.s.co.home.asked = true, "soft"]])
+		[[T("Give it a manager"), func(): if ok(farm.hand_over(), "chime"): _again_soon(); see(biggest()), "green"], [T("Later"), func(): farm.s.co.home.asked = true, "soft"]])
 func _home_card(where: Container, small := false) -> void:
 	var farm = main.farm; var v := col(4); where.add_child(v); v.add_child(text(T("The old farm"), 16, INK, true)); var l := text("", 14, DIM, false, true); v.add_child(l)
 	var say_it := func() -> void: l.text = T("Run by %s. %s pigs, and about %s a minute.") % [farm.s.co.home.boss, num(farm.herd()), cash(farm.home_profit())]
@@ -317,4 +317,8 @@ func open_auto() -> void:
 		var k := card(); add(k); _home_card(k), func(): return str([main.farm.s.auto, main.farm.home_run()]))
 
 # ---------------------------------------------------------------- once, for a farm that already has a company
-func whats_new_firm() -> void: ask_home()
+func whats_new_firm() -> void:
+	var farm = main.farm
+	_dialog(T("Your company comes first now"), [T("Give the old farm a manager, and it runs by itself. Your screen then shows the whole company, with next steps, orders and goals of its own. You can visit the farm, or take it back, whenever you like."), T("Walk onto any floor, click any pig, and choose what every group of 1,000 eats and when it is sold."),
+		T("Every plot full? Buy the field next to a site, or sell your pork across the sea."), T("Every building can move and change its size now, with the pigs inside.")],
+		[[T("Give it a manager"), func(): if ok(farm.hand_over(), "chime"): _again_soon(); see(biggest()), "green"], [T("Later"), func(): farm.s.co.home.asked = true, "soft"]])

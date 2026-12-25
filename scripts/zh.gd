@@ -3882,4 +3882,9 @@ const MAP := {
 	"The field next to your site in %s": "%s分场隔壁的地",
 	"Room for two more buildings. Best for it: %s": "能再盖两栋楼。最适合盖：%s",
 	"Sell pork to %s": "把猪肉卖到%s",
+	"Your company comes first now": "现在，公司是主角",
+	"Give the old farm a manager, and it runs by itself. Your screen then shows the whole company, with next steps, orders and goals of its own. You can visit the farm, or take it back, whenever you like.": "给老猪场请个经理，它就自己运转。之后屏幕上显示的是整个公司，有公司自己的下一步、订单和目标。老猪场随时可以回去看，也可以收回来自己管。",
+	"Walk onto any floor, click any pig, and choose what every group of 1,000 eats and when it is sold.": "走进任何一层楼，点任何一头猪，还能决定每一批1,000头吃什么、什么时候卖。",
+	"Every plot full? Buy the field next to a site, or sell your pork across the sea.": "地都盖满了？买下分场隔壁的地，或者把猪肉卖到海外。",
+	"Every building can move and change its size now, with the pigs inside.": "现在每栋房子都能搬动、能改大小，里面的猪不用动。",
 }

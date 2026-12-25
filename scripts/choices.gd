@@ -178,7 +178,7 @@ func moves() -> Array:
 	# Good advice leaves money for feed and wages: a little before something that brings pigs, more before something that only helps later.
 	var bread := maxf(0.0, burn()) * D.KEEP.pigs; var later := maxf(bread, reserve() * D.KEEP.later)
 	var out := []; var add := func(id: String, rank: float, title: String, why: String, cost: float, act: Array, go := "", no := "", gain := "") -> void:
-		var keep: float = 0.0 if cost <= 0.0 or id in ["group", "mate", "hire"] else bread if id in ["plan", "more"] else later; var thin: bool = pays(cost) and s.money - cost < keep
+		var keep: float = 0.0 if cost <= 0.0 or id in ["group", "mate", "hire"] else bread if id in ["plan", "more", "sow"] else later; var thin: bool = pays(cost) and s.money - cost < keep
 		out.append({"id": id, "rank": rank, "title": title, "why": T("First keep %s for feed and wages.") % _money(keep) if thin else why, "cost": cost, "act": act, "go": go, "gain": gain, "no": no if no != T("Not enough money") else "", "can": pays(cost + keep) and no == "", "wait": 0.0 if pays(cost + keep) else secs_to(cost + keep)})
 	var b := main_breed(); var big := modern()
 	if s.ring.now: add.call("ring", 0.0, T("The phone is ringing"), T("%s. One answer costs nothing.") % ring_who(s.ring.now), 0, [], "call")

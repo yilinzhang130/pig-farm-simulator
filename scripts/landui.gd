@@ -30,9 +30,9 @@ func _draw_next() -> void:
 		if m:
 			var a := text(m.title, 16, INK, true, true); a.custom_minimum_size.x = 272; v.add_child(a)
 			if m.gain: v.add_child(text(m.gain, 14, GREEN, true, true))
-			if not small: var b := text(m.why, 13, DIM, false, true); b.custom_minimum_size.x = 272; v.add_child(b)
+			if not small or not m.can and farm.pays(m.cost): var b := text(m.why, 13, DIM, false, true); b.custom_minimum_size.x = 272; v.add_child(b)
 		else: v.add_child(text(T("Everything is running. Enjoy the view."), 14, DIM, false, true))
-		if _by_itself(farm): v.add_child(text(T("Autopilot takes care of it. You can always do it first."), 13, GREEN, false, true))
+		if _by_itself(farm) and m.get("id", "") != "home": v.add_child(text(T("Autopilot takes care of it. You can always do it first."), 13, GREEN, false, true))
 		var h := row(6); v.add_child(h); if m: h.add_child(_move_button(m, 13))
 		h.add_child(button(T("%d choices") % n if n > 1 else T("All choices"), open_grow.bind("now"), "soft", 13)); _next.reset_size.call_deferred()
 	if _next.has_meta("tick") and is_instance_valid(_next.get_meta("b", null)): _next.get_meta("tick").call()
