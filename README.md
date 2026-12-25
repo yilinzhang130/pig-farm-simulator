@@ -12,6 +12,8 @@ Start with one pig barn. End with six-storey pig buildings, your own meat factor
 - **24 real pig breeds.** Meishan, Jinhua, Duroc, Mangalica, Iberian and more, each with its own strength and its own farm plan.
 - **Real farm work.** Feed, clean, vaccinate, help a birth, treat real diseases with real medicine, and call the surgeon.
 - **Showers.** People shower and change at every barn door. Skip it, and one sick pig becomes a barn full of them.
+- **Illness you can watch.** Real diseases travel from pig to pig, on boots, on lorries and through the air. See who can catch it, shut it in, and read afterwards how it got in.
+- **Feed is a strategy.** Maize, soybean meal, wheat and local feeds each have a moving price. Choose a recipe for every age, buy ahead, and keep it dry.
 - **A modern AI farm.** Microphones that hear coughs, cameras that weigh pigs, inspection robots and a control room.
 - **Your own meat factory.** Fresh cuts, sausage, bacon, and hams that gain value as they age.
 - **A pig company.** Six-storey buildings, sites in eight regions, managers and contract farmers.
