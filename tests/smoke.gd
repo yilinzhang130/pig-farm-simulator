@@ -14,6 +14,7 @@ func go() -> void:
 	for n in ["hide_a", "hide_n", "steel_a", "grass_a"]: ok(Look.tex(n).get_width() > 64, "texture " + n)
 	for b in D.BREED_ORDER: if load("res://assets/mesh/pig_%s.res" % b) == null: ok(false, "the body of a " + b)
 	ok(main.sound._bank.values().all(func(s): return s != null), "%d sounds" % main.sound._bank.size())
+	ok(main.music._p.values().all(func(p): return p.stream != null and p.stream.get_length() > 60.0 and p.stream.loop_mode != 0), "%d pieces of music" % main.music._p.size())
 	main.ui._clear(); main.start("duroc", true, "modern"); var f = main.farm; await get_tree().create_timer(1.0).timeout
 	f.tick(400.0); ok(f.s.pigs.size() > 20 and f.s.rooms.size() > 3, "the farm runs: %d pigs, %d rooms, %d people" % [f.s.pigs.size(), f.s.rooms.size(), f.s.staff.size()])
 	main.save(); ok(FileAccess.file_exists(main.save_path), "it saves"); DirAccess.remove_absolute(ProjectSettings.globalize_path(main.save_path)); main.save_path = "user://playtest_smoke.save"

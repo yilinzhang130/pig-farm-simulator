@@ -10,6 +10,6 @@
 
 **English:** Unpack and open it. Your computer warns you the first time, because the game carries no paid developer signature. On Windows choose *More info*, then *Run anyway*. On a Mac try to open it once, then choose *Open Anyway* in *System Settings › Privacy & Security*.
 
-**New in 0.2.0:** every sound is now a real recording of a pig, a bird or a tool, and the sound is back on. 音效全部换成真实录音，默认打开。
+**New in 0.3.0:** the game has music. A country tune on guitar and harmonica plays on the start screen, and a slower version comes and goes on the farm. The button with the note turns only the music off. An AI wrote the tunes; the instruments are real recordings. 新增乡村风格的音乐：开始界面有主题曲，猪场里偶尔响起它的慢版。点音符按钮可以单独关掉音乐。曲子由AI创作，乐器是真实录音。
 
 This is an early version. Tell us what is boring, confusing or broken in the [issues](https://github.com/yilinzhang130/pig-farm-simulator/issues).
