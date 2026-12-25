@@ -222,6 +222,12 @@ static var ILLS := {
 	"edema": {"name": "Oedema disease", "short": "oedema", "drain": 0.38, "spread": 0.4, "text": "Strikes the strongest young pigs soon after weaning, often on rich feed. Swollen eyelids and a drunken walk. It can kill quickly, so treat it at once."},
 	"dysentery": {"name": "Swine dysentery", "short": "dysentery", "drain": 0.29, "spread": 1.5, "text": "Bloody diarrhoea and weight loss. It spreads through muck and dirty boots. None of the vaccines here cover it, so clean pens are the protection."},
 	"wound": {"name": "Infected wound", "short": "wound", "drain": 0.20, "spread": 0.0, "text": "Follows an operation now and then, more often in a dirty pen. Penicillin clears it up."},
+	"ped": {"name": "Piglet diarrhoea", "short": "piglet diarrhoea", "drain": 0.10, "spread": 0.0, "text": "Porcine epidemic diarrhoea, a virus. Watery diarrhoea in pigs of every age. Older pigs are well within a week, but newborns dry out, and most of them die. Water with salts saves some. Close the birth barn at once."},
+	"fmd": {"name": "Foot-and-mouth disease", "short": "foot-and-mouth", "drain": 0.12, "spread": 0.0, "text": "Blisters on the snout and feet. The whole pen goes lame at once and does not want to stand. There is no treatment, and the law says it must be reported. It is harmless to people."},
+	"flu": {"name": "Swine flu", "short": "flu", "drain": 0.06, "spread": 0.0, "text": "Fever, a hard cough, and a whole barn lying down within days. Nearly every pig is well again after a week of rest. No drug kills the virus. They lose time, so they sell later."},
+	"pcv": {"name": "Circovirus", "short": "circovirus", "drain": 0.10, "spread": 0.5, "text": "Growing pigs turn pale and thin while the others grow on. Some die, and some stay small. No drug helps. One jab as a piglet prevents nearly all of it."},
+	"parvo": {"name": "Parvovirus", "short": "parvovirus", "drain": 0.0, "spread": 0.0, "text": "The mother looks well, but part of her litter is lost before birth. It mostly hits first-time mothers. There is no treatment, only a vaccine before she goes to a father."},
+	"worms": {"name": "Worms and mange", "short": "worms", "drain": 0.0, "spread": 0.0, "text": "Roundworms inside, mites on the skin. Pigs scratch and rub, and up to an eighth of their growth is lost. Nobody dies, so it is easy to miss. Treat the whole pen at once."},
 	"asf": {"name": "African swine fever", "short": "swine fever", "drain": 1.1, "spread": 0.0, "text": "High fever, dark red ears and belly, no appetite. Nearly every pig that catches it dies, and there is no cure. It is harmless to people. It only comes during an outbreak."},
 }
 ## What the made-up illnesses of older saves have become.
@@ -541,7 +547,7 @@ static var STEPS_MODERN := [
 ## meloxicam, which is the European label (5 days). What a real vet picks depends on the case; here each disease has one drug that fits it.
 const CURES := {
 	"prrs": ["meloxicam", 5.0], "pneumonia": ["florfenicol", 14.0], "erysipelas": ["penicillin", 0.0], "edema": ["enrofloxacin", 10.0],
-	"dysentery": ["lincomycin", 2.0], "wound": ["penicillin", 0.0],
+	"dysentery": ["lincomycin", 2.0], "wound": ["penicillin", 0.0], "ped": ["water with salts", 0.0],
 }
 static var CURE_WAYS := {
 	"right": {"name": "The right drug", "price": 16, "text": "$16 a dose. It works, and most pigs can be sold again within two weeks."},

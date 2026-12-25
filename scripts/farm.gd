@@ -187,7 +187,7 @@ func run_all(on: bool) -> void:
 	for k in ["me", "feed", "meds", "wean", "climate", "deliver"]: s.auto[k] = true
 	s.auto.all = on; s.auto.plan = on; s.auto.hire = on; s.auto.guard = on; s.auto.care = on; s.auto.vet = on; s.auto.plant = on; s.auto.company = on; s.auto.rivals = on
 	if on and gift({"breed": main_breed(), "breed2": main_breed()}, "rough") >= 1.0: s.supplier = "scraps"      # a breed that thrives on cheap feed gets it
-	if on: s.vet.merge({"iron": true, "pain": true, "cure": "right", "heat": "late", "start": true}, true)
+	if on: s.vet.merge({"iron": true, "pain": true, "cure": "right", "heat": "late", "start": true}, true); s.epi.rest = "home"; shot_all()
 	s.auto.merge({"sell": "ready", "mate": "best", "vacc": "basic"} if on else {"sell": "off", "mate": "off", "vacc": "off", "stock": false, "sign": false}, true); _auto_t = 0.0
 func _manager() -> bool: return not rooms_of("office").is_empty()
 func _autopilot() -> void:
@@ -213,7 +213,7 @@ func _autopilot() -> void:
 	if a.deliver: _auto_deliver()
 	if a.guard: _auto_guard()
 	if a.care: _auto_care()
-	if a.vet: _auto_vet()
+	if a.vet: _auto_vet(); _auto_ills()
 	if a.plant: _auto_plant()
 	if a.company: _auto_company()
 	if a.rivals: _auto_rivals()

@@ -296,7 +296,13 @@ func _show_pigs(dt: float) -> void:
 			"erysipelas": mark.x = 2.0; look.x += 0.15 * (1.0 - lie)                                          # red diamonds
 			"edema": look.z *= 1.13; look.y += sin(t * 1.3 + p.id) * 0.25; tilt.rotation.z += sin(t * 1.9 + p.id) * 0.10 * (1.0 - lie); tilt.position.x += sin(t * 1.9 + p.id) * 0.03   # swollen head, drunken sway
 			"dysentery": mark.x = 4.0; body.x *= 0.88; body.y *= 0.95; look.x += 0.14 * (1.0 - lie); body.w = 0.0       # thin, soiled
+			"ped": mark.x = 4.0; body.x *= 0.90; look.x += 0.18 * (1.0 - lie); tilt.position.x += sin(t * 31.0 + p.id) * 0.006      # soiled, shivering
+			"fmd": mark.x = 6.0; look.x += 0.20 * (1.0 - lie); var sore := maxf(0.0, sin(t * 2.4 + p.id)) * (1.0 - lie); leg[p.id % 2] -= 0.55 * sore; knee[p.id % 2] += 1.0 * sore      # blisters, and a foot it does not want to put down
+			"flu": look.x += 0.24 * (1.0 - lie); var cough := smoothstep(0.55, 0.8, sin(t * 1.1 + p.id)) * maxf(0.0, sin(t * 13.0)); look.x += cough * 0.30; body.y += cough * 0.07; tilt.position.y += cough * 0.014; body.x += sin(t * 6.0 + p.id) * 0.020      # fever, a barking cough, lying in a heap
+			"pcv": mark.x = 5.0; body.x *= 0.78; body.y *= 0.93; look.z *= 1.10; look.x += 0.10 * (1.0 - lie)      # pale and thin, with a head too big for it
+			"": if p.get("thin", false): mark.x = 5.0; body.x *= 0.86
 			"asf": mark.x = 3.0; look.x += 0.42 * (1.0 - lie); body.x += sin(t * 6.0 + p.id) * 0.02; tilt.rotation.z += sin(t * 1.2 + p.id) * 0.03   # dark red ears and belly, too weak to lift the head
+		if mark.x == 0.0 and farm.itchy(p): mark.x = 7.0; var rub := smoothstep(0.2, 0.5, sin(t * 0.7 + p.id * 1.3)) * (1.0 - lie); tilt.position.x += sin(t * 15.0) * 0.022 * rub; tilt.rotation.z += 0.09 * rub      # red, crusty skin, and it rubs
 		for q in [["leg", leg], ["knee", knee], ["head", look], ["body", body], ["skin", mark]]: skin.set_instance_shader_parameter(q[0], q[1])
 	_prune(pigs, farm.s.pigs)
 	var sel = farm.pig(ui.sel_pig) if ui.sel_pig else null; var who = farm.person(ui.sel_person) if ui.sel_person else null
@@ -548,6 +554,7 @@ func _ghost_box(q: Rect2i, c: Color, sd: int) -> void:
 # ---------------------------------------------------------------- events from the farm
 func _on_event(kind: String, d: Dictionary) -> void:
 	if ui == null: return
+	ui.farm_news(kind, d)
 	match kind:
 		"built", "item", "removed", "upgraded":
 			if d.has("room") and rooms.has(d.room): rooms[d.room].queue_free(); rooms.erase(d.room)

@@ -1,4 +1,4 @@
-extends "res://scripts/spreadui.gd"
+extends "res://scripts/illsui.gd"
 ## The meat factory's menus: getting the licence, what holds it up, what the meat becomes, your brand, and the halls.
 const PALE_BLUE := Color("dfe8ec")
 const LEAF := Color("e2ebe0")

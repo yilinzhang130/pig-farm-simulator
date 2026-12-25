@@ -606,7 +606,7 @@ func t_diseases() -> void:
 	else: f.s.pigs[0].ill = "disco"; f.s.pigs[1].vac = {"balloon": [0.0, 1.0e9]}; f._fill(); ok(f.s.pigs[0].ill == "erysipelas" and f.s.pigs[1].vac.has("edema") and not f.s.pigs[1].vac.has("balloon"), "an older farm's illnesses become real ones")
 	finished += 1
 func _init() -> void:
-	var groups := ["spread", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
+	var groups := ["spread", "newills", "footmouth", "shots", "tight", "hygiene", "hygrules", "hygsick", "company", "comoney", "copeople", "coill", "coaway", "rivals", "rivmatter", "rivacts", "rivshow", "rivaway", "rivauto", "coauto", "plant", "plantline", "plantsend", "plantfever", "plantauto", "plantold", "solid", "hands", "barns", "ears", "smart", "lazy", "space", "inspector", "village", "outbreak", "quarantine", "diseases", "sharing", "autopilot", "autosales", "lastones", "nofreeze", "climate", "tech", "contracts", "prices", "breeds", "strengths", "small", "plans", "plans2", "plans3", "plans4", "plans5", "plans6", "plans7", "plans8", "planmodern", "planmodern2", "planmodern3", "planmodern4", "planmodern5", "planmodern6", "planmodern7", "planmodern8", "goals", "build", "growth", "hunger", "mothers", "fathers", "health", "selling", "helpers", "money", "away", "year", "weather", "market", "festival", "escape", "catch", "rescue", "oldsave", "medicine", "piglets", "labour", "heat", "surgery", "beds", "surgeon", "embryo", "dealer", "vetauto", "vetmodern", "vetold"]
 	var pick := OS.get_cmdline_user_args()
 	for g in groups:
 		if pick.is_empty() or pick.has(g):
@@ -1170,6 +1170,87 @@ func t_rivauto() -> void:
 	var f = modern("duroc", 3); f.run_all(true); ok(f.s.auto.rivals, "running everything includes the rivals"); finished += 1
 
 # ---------------------------------------------------------------- who caught what from whom
+func bare(f) -> void:
+	for k in f.s.shots: f.s.shots[k] = false
+	for p in f.s.pigs: p.safe = 0.0; p.vac = {}; p.ill = ""; p.src = {}
+	f.s.epi.next = 1.0e9; f.s.epi.fmd_t = 1.0e9; f.s.auto.me = false
+func t_newills() -> void:
+	const Ill = preload("res://scripts/illness.gd")
+	for k in Ill.NEW: ok(D.ILLS.has(k) and Ill.CATCH.has(k), "%s is in both tables" % k)
+	# Swine flu sweeps a pen within days, and almost everybody gets over it
+	var f = herd_farm("large_white", 14); var r: Dictionary = f.s.rooms[-1]; bare(f); for p in f.s.pigs: p.age = 120.0
+	f._index(); var l: Array = f.adults_in(r.id); f._catch(l[0], "flu"); ok(not f.can_treat("flu") and not f.needs().any(func(n): return n.kind == "treat"), "no medicine for flu"); var had := {}; var t := 0.0; var half := 0.0
+	while t < 110.0: f.tick(0.5); t += 0.5; for p in f.s.pigs: if p.ill == "flu" or p.vac.has("flu"): had[p.id] = true; if had.size() >= 12 and half == 0.0: half = t
+	ok(had.size() >= 12 and half > 4.0 and half < 60.0, "flu goes through the whole pen within days (%d of 14, %.0f s)" % [had.size(), half]); ok(f.s.pigs.size() >= 13 and not f.s.pigs.any(func(p): return p.ill == "flu"), "and nearly all are well again (%d left)" % f.s.pigs.size())
+	var w: Array = f.s.pigs.filter(func(p): return p.vac.has("flu")); ok(not w.is_empty() and not f.can_catch(w[0], "flu"), "a pig that had it does not get it again")
+	# Piglet diarrhoea: newborns die, grown pigs do not
+	var died := {"none": 0, "milk": 0}
+	for q in died: for go in 4:
+		f = mother_at("nurse", 40 + go); var m: Dictionary = f.s.pigs[0]; m.vac = {}; m.st_t = 1.0
+		for i in 10:
+			var k: Dictionary = f._make_pig("pig", "large_white", m.room, 1.0); k.mum = m.id; k.x = m.x; k.y = m.y; k.vac = {"ped": [0.0, 1.0e9]} if q == "milk" and i < 8 else {}; k.safe = 0.0
+			f.s.pigs.append(k)
+		for k in f.s.shots: f.s.shots[k] = false
+		f.s.auto.me = false; f.s.epi.next = 1.0e9; f._index(); f._catch(f.s.pigs[-1], "ped"); for i in 50: f.tick(1.0)
+		died[q] += 10 - f.s.pigs.filter(func(p): return p.mum != 0).size(); ok(f.pig(m.id) != null, "the mother gets over it")
+	ok(died.none >= 22 and died.none <= 38, "most newborns die without protection (%d of 40)" % died.none); ok(died.milk < died.none / 2, "her milk protects most of them after the vaccine (%d of 40)" % died.milk)
+	# Water with salts saves some, and the birth barn can be closed
+	f = mother_at("nurse", 50); var b: Dictionary = f.room(f.s.pigs[0].room); f._index(); var saved := 0
+	for i in 200: var p := {"ill": "ped", "mum": 1, "dies": true, "hp": 20.0, "nursed": false, "id": 0, "name": "x", "room": b.id, "vac": {}}; f._cure(p); saved += int(not p.dies)
+	ok(saved > 85 and saved < 135, "treatment saves about half of the dying (%d of 200)" % saved); ok(not f.can_shut(b), "nothing to close yet"); f.s.pigs[0].ill = ""; f._catch(f.s.pigs[0], "ped"); f.s.pigs[0].hid = false; f._index(); ok(f.can_shut(b) and f.shut_barn(b.id) == "" and f.shut(b) and f.space(b) == 0, "a closed birth barn takes nobody in"); ok(f.shut_barn(b.id) != "", "once is enough"); f.s.t += Ill.PED.shut + 1.0; ok(not f.shut(b), "it opens again by itself")
+	# Circovirus: no cure, and some stay thin
+	f = herd_farm("large_white", 14); r = f.s.rooms[-1]; bare(f); f._index(); l = f.adults_in(r.id); var thin := 0; var gone := 0
+	for i in 200: var p: Dictionary = f._make_pig("pig", "large_white", r.id, 80.0); f._catch(p, "pcv"); gone += int(p.dies); if not p.dies: f._over_it(p); thin += int(p.get("thin", false))
+	ok(gone > 35 and gone < 90 and thin > 45, "of 200 with circovirus %d would die, and %d stay thin" % [gone, thin]); var p: Dictionary = l[0]; var g: float = f.growth_rate(p, r); var v: int = f.price(p); p.thin = true; ok(f.growth_rate(p, r) < g * 0.9 and f.price(p) < v, "a thin pig grows slowly and sells for less")
+	# Parvovirus: small first litters, unless she had the vaccine
+	var n := {"yes": 0, "no": 0}
+	for q in n: for go in 60: f = mother_at("preg", 300 + go) if go == 0 else f; var m: Dictionary = f.s.pigs[0]; m.st = "preg"; m.st_t = 200.0; m.parity = 0; m.vac = {"parvo": [0.0, 1.0e9]} if q == "yes" else {}; f._tick_sow(m, f.room(m.room), 0.1, false); n[q] += m.total
+	ok(n.yes > n.no * 1.06, "vaccinated mothers have bigger first litters (%d and %d in 60)" % [n.yes, n.no])
+	# Worms and mites waste feed, and one treatment clears the pen
+	f = herd_farm("large_white", 12); r = f.s.rooms[-1]; bare(f); f._index(); p = f.adults_in(r.id)[0]; r.pests = 0.0; g = f.growth_rate(p, r); r.pests = 1.0; ok(absf(f.growth_rate(p, r) / g - 0.88) < 0.005, "at worst an eighth of the growth is lost"); ok(f.worm_loss(r) > 5.0, "it can be counted in money"); var cash: float = f.s.money
+	ok(f.deworm(r.id) == "" and r.pests < 0.1 and f.s.money == cash - f.worm_cost(r), "one treatment clears the pen"); r.pests = 0.0; for i in 60: f.tick(1.0)
+	ok(r.pests > 0.03, "and it comes back slowly")
+	# A helper with a cough
+	f = herd_farm("large_white", 12); bare(f); f.hire(0); var h: Dictionary = f.s.staff[-1]; f._slate(h); f.expose("flu"); ok(f.s.epi.cough.get("id", 0) == h.id, "the game asks about a helper with the flu"); f.let_cough("home"); ok(f.off_sick(h) and f.s.epi.kept == 1, "sent home"); for i in 20: f.tick(1.0)
+	ok(f.inside(h) and h.job == null and not f.s.pigs.any(func(q): return q.ill == "flu"), "and out of the way"); f.s.t += Ill.EPI.home; ok(not f.off_sick(h), "back after a week"); f.s.epi.rest = "home"; f.expose("flu"); ok(f.s.epi.cough.is_empty() and f.off_sick(h), "it can be a rule"); f.s.staff[-1].off = 0.0; f.s.epi.rest = "work"; f.expose("flu"); ok(h.flu > f.s.t, "or they work on, and may pass it on")
+	finished += 1
+
+func t_footmouth() -> void:
+	const Ill = preload("res://scripts/illness.gd"); var f = herd_farm("large_white", 16, Vector2i(6, 6)); bare(f); var r: Dictionary = f.s.rooms[-1]; var r2 = pen(f, "grow", Vector2i(14, 4), Vector2i(5, 5)); f.buy_pigs("large_white", true, 6, r2.id); run(f, 35.0); bare(f); r2.trough = 40.0; f._index()
+	var heard := []; f.event.connect(func(k, d): heard.append([k, d])); f.expose("fmd"); ok(f.s.epi.fmd.stage == "near" and heard.any(func(q): return q[0] == "fmd_near" and q[1].bill > 0), "it is announced while it is still next door")
+	for p in f.s.pigs: p.vac.fmd = [0.0, 1.0e9]
+	f.s.epi.fmd.t = 0.0; f._tick_fmd(0.1); ok(f.s.epi.fmd.is_empty() and heard.any(func(q): return q[0] == "kept_out" and q[1].by == "vaccine"), "a vaccinated herd keeps it out")
+	for p in f.s.pigs: p.vac = {}
+	for i in 30: if not f.s.pigs.any(func(p): return p.ill == "fmd"): f.expose("fmd"); f.s.epi.fmd.t = 0.0; f._tick_fmd(0.1)
+	var one: Array = f.s.pigs.filter(func(p): return p.ill == "fmd"); ok(one.size() == 1 and heard.any(func(q): return q[0] == "fmd_here"), "without a vaccine it comes in, and everybody sees it"); f._index()
+	var pen_n: int = f.pigs_in(one[0].room).size(); var other: int = f.s.pigs.size() - pen_n; var cash: float = f.s.money; ok(f.fmd_ring().size() == pen_n and f.fmd_pay(0.8) > 0, "the vets say what they would take and pay")
+	ok(f.report_fmd() == "" and f.s.pigs.size() == other and f.s.money > cash, "reported: that pen goes, and is paid for"); ok(f.s.epi.ban > 40.0 and f.sell([f.s.pigs[0].id]) != "", "no lorry may come for a while"); ok(f.s.pigs.all(func(p): return p.vac.has("fmd")), "the rest get the vaccine")
+	for i in 50: f.tick(1.0)
+	ok(f.s.epi.ban == 0.0 and f.s.epi.fmd.is_empty() and heard.any(func(q): return q[0] == "fmd_over"), "then it is over")
+	# Keeping quiet
+	f = herd_farm("large_white", 16, Vector2i(6, 6)); bare(f); f._index(); f._catch(f.s.pigs[0], "fmd"); ok(f.s.epi.fmd.get("stage", "") == "here", "the first case asks for a decision"); f.hide_fmd(); f._tick_fmd(0.01); var rep: float = f.s.rep; f.s.money = 5000.0; var caught := [0]; f.event.connect(func(k, _d): caught[0] += int(k == "fmd_caught"))
+	for i in 400: if caught[0] == 0: f._tick_fmd(0.5)
+	ok(caught[0] == 1 and f.s.money < 5000.0 and f.s.rep < rep - 10.0, "keeping quiet costs a fine, the pigs and your name when it comes out")
+	# Nobody decided in time: the vets come anyway
+	f = herd_farm("large_white", 16, Vector2i(6, 6)); bare(f); f._index(); f._catch(f.s.pigs[0], "fmd"); cash = f.s.money; f._tick_fmd(Ill.FMD.ask + 1.0); ok(f.s.epi.fmd.stage == "ban" and f.s.money >= cash, "after some days the vets find it themselves, and pay less")
+	# Nothing of this happens while the player is away
+	f = herd_farm("large_white", 12); bare(f); f.s.epi.next = 5.0; f.s.epi.fmd_t = 1.0; var pigs: int = f.s.pigs.size(); f.catch_up(3600.0); ok(f.s.epi.fmd.is_empty() and f.s.epi.cough.is_empty() and f.s.pigs.size() >= pigs and not f.s.pigs.any(func(p): return p.ill in Ill.NEW), "nothing new begins while the player is away")
+	finished += 1
+
+func t_shots() -> void:
+	const Ill = preload("res://scripts/illness.gd"); var f = herd_farm("large_white", 12); bare(f); f._index(); var l: Array = f.s.pigs.filter(func(p): return p.kind == "pig"); for p in l: p.age = 40.0
+	ok(f.shot_bill("pcv") == 24, "the button shows the price (%d)" % f.shot_bill("pcv")); var cash: float = f.s.money; f.set_shot("pcv", true); run(f, 2.0); ok(l.all(func(p): return p.vac.has("pcv")) and f.s.money <= cash - 24.0, "one round for every piglet"); ok(f.shot_bill("pcv") == 0, "and no second one")
+	f.set_shot("fmd", true); run(f, 2.0); ok(l.all(func(p): return p.vac.has("fmd")), "the foot-and-mouth vaccine reaches everybody"); f.s.t += D.VACCINE_DELAY + 1.0; ok(not f.can_catch(l[0], "fmd"), "and protects after some days"); f.s.t += Ill.SHOTS.fmd.last; ok(f.shot_list("fmd").size() == 12, "it has to be repeated")
+	f = herd_farm("large_white", 12); bare(f); f.s.money = 40.0; for k in f.s.shots: f.s.shots[k] = true
+	run(f, 3.0); ok(not f.s.pigs.any(func(p): return p.vac.has("fmd")), "the plan does not spend the last money"); f.run_all(true); ok(f.s.shots.values().all(func(v): return v) and f.s.epi.rest == "home", "autopilot runs the whole plan")
+	# Bought mothers come with papers, a mother of your own does not
+	f = farm(); var m = pen(f, "mother", Vector2i(6, 4), Vector2i(3, 3)); ok(f.buy_adult("sow", "large_white", m.id) == "" and f.s.pigs[-1].vac.has("parvo"), "a bought mother has had her parvovirus jab")
+	# Older farms
+	var g = Farm.new(); for k in ["epi", "shots"]: f.s.erase(k)
+	for r in f.s.rooms: r.erase("pests")
+	f.s.t = 900.0; ok(g.unpack(f.pack()) and g.s.shots.size() == 5 and g.s.epi.next == Ill.EPI.old, "an older farm opens"); g.tick(5.0); ok(true, "and carries on")
+	finished += 1
+
 func t_spread() -> void:
 	var f = herd_farm("large_white", 12); var r: Dictionary = f.s.rooms[-1]; f.s.care.plague_t = 1.0e9; f.s.auto.me = false; f._index(); var l: Array = f.adults_in(r.id)
 	for p in f.s.pigs: p.safe = 0.0; p.vac = {}; p.age = 100.0

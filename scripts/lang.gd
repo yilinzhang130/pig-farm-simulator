@@ -6,7 +6,7 @@ const FILE := "user://language.txt"
 const NAMES := {"en": "English", "zh": "中文"}
 const TABLES := {
 	"res://scripts/data.gd": ["SHOWERS", "RIVALS", "SHOPS", "DINNER", "ODD", "WAYS", "CHIEFS", "RULES", "DEPTS", "CROSS", "REGIONS", "UNITS", "HQ", "ADS", "ASK", "HAM_RULES", "GOODS", "PACE", "HALLS", "CUTS", "PITCH", "DOCTORS", "OPS", "CASES", "MALES", "DRUGS", "CURE_WAYS", "STEPS_MODERN", "GOALS_MODERN", "LINES", "BARN", "MOANS_CABBAGE", "MOANS", "FOLK", "PLACES", "GUARD", "MARKS", "PARTS", "STOCK", "RADIO", "STAFF_NAMES", "PIG_NAMES", "TIPS", "STEPS", "GOALS", "CO_GOALS", "FESTIVALS", "WEATHER", "SEASONS", "MONTHS", "CYCLE", "QUIRKS", "TEMPERS", "VACCINES", "ILLS", "BUYERS", "ROLES", "PAY", "DIETS", "SUPPLIERS", "TECH", "LEVELS", "ITEMS", "ROOMS", "TRAITS", "PLANS", "BREEDS", "LANDS"],
-	"res://scripts/illness.gd": ["CATCH", "BEGAN", "CURB"], "res://scripts/barnui.gd": ["ACT", "WHY"], "res://scripts/companyui.gd": ["COST_NAME"], "res://scripts/hud.gd": ["SIGN", "PART"], "res://scripts/plantui.gd": ["PART_NAME", "JOB_WORD"], "res://scripts/sign.gd": ["WORK"], "res://scripts/ui.gd": ["BOOK"]}
+	"res://scripts/illness.gd": ["CATCH", "BEGAN", "CURB", "SHOTS", "KEPT"], "res://scripts/barnui.gd": ["ACT", "WHY"], "res://scripts/companyui.gd": ["COST_NAME"], "res://scripts/hud.gd": ["SIGN", "PART"], "res://scripts/plantui.gd": ["PART_NAME", "JOB_WORD"], "res://scripts/sign.gd": ["WORK"], "res://scripts/ui.gd": ["BOOK"]}
 static var code := "en"
 static var _map := {}
 static var _back := {}           # names only: from any language to English

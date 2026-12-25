@@ -305,3 +305,18 @@ func illness() -> void:
 	await snap("s8_boots"); f._catch(f.adults_in(b[1].id)[0], "pneumonia", {"way": "boots", "who": w.name, "you": true, "room": b[0].id}); f._found(f.adults_in(b[1].id)[0], ""); main.ui.health_view(true); await rest(1.2); await snap("s9_modernview")
 	for p in f.s.pigs: p.ill = ""
 	f.tick(26.0); await rest(0.4); await snap("s10_over"); if f.s.sick.past: main.ui.story_dialog(f.s.sick.past[0]); await rest(0.5); await snap("s11_story"); get_tree().quit()
+## The six diseases with a decision of their own: the signs on the pigs, the questions they ask, and the vaccine plan.
+func newills() -> void:
+	busy(); var f = main.farm; var g: Array = f.rooms_of("grow"); f.quiet = false; when(60.0, "clear"); f.s.auto.meds = false; f.s.meds = 0; f.s.auto.vet = false; f.s.auto.all = false; f.s.epi.next = 1.0e9; f.s.epi.fmd_t = 1.0e9
+	for k in f.s.shots: f.s.shots[k] = false
+	for p in f.s.pigs: p.safe = 1.0e9; p.ill = ""; p.hp = 100.0; p.vac = {}
+	var l: Array = f.adults_in(g[0].id); var i := 0; f.quiet = true; main.paused = true
+	for q in ["", "flu", "fmd", "pcv", "ped", "itch"]:
+		if i >= l.size(): break
+		var p: Dictionary = l[i]; p.breed = "large_white"; p.breed2 = "large_white"; p.id = p.id - p.id % 3 + 300 if q == "itch" else p.id; p.ill = "" if q == "itch" else q; p.ends = f.s.t + 1000.0; p.age = 90.0; p.x = g[0].x + 0.9 + 1.25 * (i % 3); p.y = g[0].y + 1.2 + 1.5 * (i / 3); p.dir = 1.2; p.path = []; p.act = "sleep" if q == "flu" else "idle"; p.act_t = 99.0; p.moving = false; i += 1
+	for j in range(i, l.size()): l[j].x = g[0].x + 3.4; l[j].y = g[0].y + 3.4
+	g[0].pests = 0.9; look(g[0].x + 2.0, g[0].y + 2.0, 9.0); await rest(1.6); await snap("n1_signs"); look(g[0].x + 2.0, g[0].y + 2.0, 20.0); await rest(0.8); await snap("n2_far"); main.paused = false
+	for p in l: p.ill = ""; p.safe = 0.0
+	f.quiet = false; f.expose("flu"); f.s.epi.fmd = {}; f._say("fmd_near", {"where": "Willow Creek", "bill": f.shot_bill("fmd")}); f._say("kept_out", {"ill": "ped", "by": "wheel"}); await rest(0.8); await snap("n3_news"); main.ui.open_vet(); await rest(0.6); await snap("n4_plan"); main.ui.close()
+	for n in main.ui._notes.get_children(): n.queue_free()
+	f._catch(l[0], "fmd"); await rest(0.6); await snap("n5_law"); main.ui._clear(); main.ui.health_view(true); await rest(0.8); await snap("n6_menu"); f.report_fmd(); await rest(1.0); await snap("n7_after"); main.ui.open_room(g[1].id); g[1].pests = 0.7; await rest(1.0); await snap("n8_worms"); get_tree().quit()
