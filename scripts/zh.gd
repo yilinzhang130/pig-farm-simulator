@@ -4085,6 +4085,8 @@ const MAP := {
 	"Within %s. You can do it in %s: %s.": "期限%s。你%s能完成：%s。",
 	"Within %s. You do not have enough pigs for it in time.": "期限%s。时间内猪不够。",
 	"Take it": "接下",
+	"Vaccinate against %s": "打疫苗，预防%s",
+	"%d pigs caught it lately. From now on new pigs get the vaccine too.": "最近有%d头猪得了这个病。以后新来的猪也会打这种疫苗。",
 	"Move it, %s": "搬走，%s",
 	"Nothing stands still any more": "房子现在都能动了",
 	"Click a pen or a barn to move it, turn it, or change its size. The pigs inside come along.": "点一个猪圈或猪舍，就能搬走、转向，或者改大改小。里面的猪跟着一起走。",

@@ -63,6 +63,7 @@ func _go_to(m: Dictionary) -> void:
 		"tech": open_tech()
 		"plan": open_plan()
 		"people": open_people()
+		"vet": open_vet()
 		"mate":
 			for p in main.farm.s.pigs: if p.kind == "sow" and p.st == "ready" and p.order.is_empty() and p.ill == "" and not p.away:
 				var r = main.farm.room(p.room); if r and r.kind == "breed": open_group(r.id); return

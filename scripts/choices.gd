@@ -181,7 +181,7 @@ func moves() -> Array:
 	# Good advice leaves money for feed and wages: a little before something that brings pigs, more before something that only helps later.
 	var bread := maxf(0.0, burn()) * D.KEEP.pigs; var later := maxf(bread, reserve() * D.KEEP.later)
 	var out := []; var add := func(id: String, rank: float, title: String, why: String, cost: float, act: Array, go := "", no := "", gain := "") -> void:
-		var keep: float = 0.0 if cost <= 0.0 or id in ["group", "mate", "hire"] else bread if id in ["plan", "more", "sow"] else later; var thin: bool = pays(cost) and s.money - cost < keep
+		var keep: float = 0.0 if cost <= 0.0 or id in ["group", "mate", "hire"] else bread if id in ["plan", "more", "sow", "vaccine"] else later; var thin: bool = pays(cost) and s.money - cost < keep
 		out.append({"id": id, "rank": rank, "title": title, "why": T("First keep %s for feed and wages.") % _money(keep) if thin else why, "cost": cost, "act": act, "go": go, "gain": gain, "no": no if no != T("Not enough money") else "", "can": pays(cost + keep) and no == "", "wait": 0.0 if pays(cost + keep) else secs_to(cost + keep)})
 	var b := main_breed(); var big := modern()
 	if s.ring.now: add.call("ring", 0.0, T("The phone is ringing"), T("%s. One answer costs nothing.") % ring_who(s.ring.now), 0, [], "call")
@@ -193,6 +193,9 @@ func moves() -> Array:
 	if wait and s.auto.mate == "off": add.call("mate", 2.5, T("Find a father for %d mother%s") % [wait.size(), "" if wait.size() == 1 else T("s")], T("Every day they wait is a litter later."), mate_cost(best_father(b), false), [], "mate")
 	# Work that piles up makes pigs ill, and that costs more than any wage
 	if short_handed() and s.applicants and not s.auto.hire: add.call("hire", 1.2, T("Hire one more helper"), T("The work piles up, and pigs fall ill in dirty pens."), hire_bill(), ["hire"], "people")
+	# Pigs that need not have been ill
+	var jab := vaccine_advice()
+	if jab: add.call("vaccine", 2.8, T("Vaccinate against %s") % low(D.ILLS[jab.ill].short), T("%d pigs caught it lately. From now on new pigs get the vaccine too.") % jab.n, jab.cost, ["vaccine", jab.ill, jab.tier], "vet")
 	# An empty barn earns nothing
 	var rooms := raise_rooms(); var kept: bool = _wait_for.has("finish")
 	if rooms and not kept:
@@ -272,6 +275,24 @@ func _no_room(kind: String, z: Vector2i) -> bool:
 	var k := "%s%s" % [kind, z]
 	if not _room_for.has(k): var keep: float = s.money; s.money = 1.0e9; _room_for[k] = auto_place(kind, z).size.x == 0; s.money = keep
 	return _room_for[k]
+## The vaccine that would have helped most lately, if you do not give it yet: {"ill", "tier", "n", "cost"}.
+func vaccine_advice() -> Dictionary:
+	var had := {}; var best := {}
+	for o in s.sick.open: if o.seen: had[o.ill] = had.get(o.ill, 0) + known(o)
+	for q in s.sick.past: if s.t - q.t - q.secs < D.VACCINE_ADVICE.back: had[q.ill] = had.get(q.ill, 0) + q.n
+	for ill in had:
+		if had[ill] < D.VACCINE_ADVICE.cases or had[ill] <= best.get("n", 0): continue
+		if s.shots.has(ill):
+			if not s.shots[ill] and shot_bill(ill) > 0: best = {"ill": ill, "tier": "", "n": had[ill], "cost": shot_bill(ill)}
+			continue
+		var tier := vaccine_for(ill); if tier == "" or D.VACCINES[tier].vet and rooms_of("vet").is_empty() or s.auto.vacc != "off" and ill in D.VACCINES[s.auto.vacc].covers: continue
+		var many: int = s.rooms.reduce(func(n, r): return n + to_vaccinate(r.id, tier).size(), 0); if many: best = {"ill": ill, "tier": tier, "n": had[ill], "cost": many * jab_cost(tier)}
+	return best
+## Everybody here gets it now, and every new pig from now on.
+func start_vaccine(ill: String, tier: String) -> String:
+	if tier == "": set_shot(ill, true); return ""
+	s.auto.vacc = tier; for r in s.rooms: if to_vaccinate(r.id, tier): order_vaccine(r.id, tier, false)
+	return ""
 func do_move(m: Dictionary) -> String:
 	var a: Array = m.act; if a.is_empty(): return T("Nothing to do")
 	match a[0]:
@@ -288,6 +309,7 @@ func do_move(m: Dictionary) -> String:
 		"plant": return start_plant()
 		"loan": return borrow(loan_need())
 		"feed": return take_advice(a[1])
+		"vaccine": return start_vaccine(a[1], a[2])
 		"lend": return _lend()
 		"hire": return _hire_best()
 		"permit":

@@ -250,6 +250,7 @@ static var VACCINES := {
 	"premium": {"name": "Premium", "cost": 34, "covers": ["prrs", "pneumonia", "erysipelas", "edema"], "last": 1.0e9, "vet": true, "text": "Those three and oedema disease, for life. Needs a vet room"},
 }
 const VACCINE_DELAY := 25.0
+const VACCINE_ADVICE := {"cases": 3, "back": 600.0}      # this many ill pigs in the last ten minutes, and the next steps offer the vaccine
 
 static var TEMPERS := {
 	"greedy": {"name": "Greedy", "text": "First to the trough, last to leave"},
