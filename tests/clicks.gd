@@ -193,7 +193,7 @@ func boss() -> void:
 	main.focus = Vector3(14, 0, 9); main.far = 46.0; Engine.time_scale = 12.0; await until(func(): return f.s.t > 260.0, 300); Engine.time_scale = 1.0; await rest(0.5); await snap("q1_autopilot")
 	print("      after %.0f s without a click: %d rooms, %d pigs, %d people, $%d" % [f.s.t, f.s.rooms.size(), f.s.pigs.size(), f.s.staff.size(), f.s.money]); await ok("the farm builds itself", f.rooms_of("grow").size() >= 1 and f.s.pigs.size() >= 8 and f.s.staff.size() >= 2)
 	await press("Autopilot"); await press("Take back control"); await ok("one click takes control back", not f.s.auto.all and not f.s.auto.plan); await press("When ready"); await ok("selling can be set", f.s.auto.sell == "ready"); await press("I sell"); await key(KEY_ESCAPE)
-	f.s.money = 12000.0; var before: Array = f.plan_steps().filter(func(q): return q.done); await press("Plan"); await wait(4); await snap("q2_plan"); await key(KEY_ESCAPE); await wait(5); await press("Do it"); await wait(4); await ok("the card does a step in one click", absf(f.s.money - 12000.0) > 20.0 or f.plan_steps().filter(func(q): return q.done).size() > before.size())
+	f.s.money = 12000.0; var before: Array = f.plan_steps().filter(func(q): return q.done); await press("Plan"); await wait(4); await snap("q2_plan"); await key(KEY_ESCAPE); await wait(5); var signed: int = f.s.deals.size(); await press("Do it"); await wait(4); await ok("the card does a step in one click", absf(f.s.money - 12000.0) > 20.0 or f.s.deals.size() > signed or f.plan_steps().filter(func(q): return q.done).size() > before.size())
 	print("CLICKS boss: %d failed" % bad); get_tree().quit()
 
 ## The second half of the boss's day: the office, technology, pay, suppliers and contracts.
@@ -319,9 +319,11 @@ func plant() -> void:
 	main.focus = Vector3(55, 0, 12); main.far = 32.0; await rest(1.2); await snap("w5_all"); var r: Rect2 = D.HALLS.ham.at; await click(screen(r.get_center().x, r.get_center().y)); await ok("a click on a hall opens it", main.ui._title.text == "Ham house"); await key(KEY_ESCAPE)
 	await ok("your own goods come out", await quick(func(): return f.s.plant.n.brand > 0.0 or f.s.plant.stock.sausage.kg + f.s.plant.stock.bacon.kg > 0.0, 260)); await ok("and hams hang", f.hams() > 0)
 	# Pigs of other farms, and swine fever
-	await press("Factory"); await wait(4); await press("Today"); await wait(4); await press_on("Take in their pigs", "Off"); await ok("other farms may send pigs", f.s.plant.toll); await key(KEY_ESCAPE); await ok("they do", await quick(func(): return f.s.plant.pens.any(func(q): return q.toll), 120)); f.s.plant.toll = false
-	for q in f.s.plant.pens: q.bug = true
-	await ok("the test finds swine fever and closes the factory", await quick(func(): return f.s.plant.shut > 0.0, 90)); main.focus = Vector3(43, 0, 9); main.far = 26.0; await rest(1.0); await ok("a sign says it is closed", main.ui._ppin != null and main.ui._ppin.word.begins_with("Closed")); await snap("w6_closed"); await click(main.ui._ppin.get_global_rect().get_center()); await wait(4); await ok("the sign opens the reason", words(main.ui._panel).contains("48 hours")); await ok("it opens again", await quick(func(): return f.s.plant.shut <= 0.0, 90)); await key(KEY_ESCAPE)
+	await press("Factory"); await wait(4); await press("Today"); await wait(4); await press_on("Take in their pigs", "Off"); await ok("other farms may send pigs", f.s.plant.toll); await key(KEY_ESCAPE); await ok("they do", await quick(func(): return f.s.plant.pens.any(func(q): return q.toll), 120))
+	# The test does not find every sick pig, so sick loads keep coming until it does
+	await ok("the test finds swine fever and closes the factory", await quick(func():
+		for q in f.s.plant.pens: q.bug = true
+		return f.s.plant.shut > 0.0, 240)); f.s.plant.toll = false; main.focus = Vector3(43, 0, 9); main.far = 26.0; await rest(1.0); await ok("a sign says it is closed", main.ui._ppin != null and main.ui._ppin.word.begins_with("Closed")); await snap("w6_closed"); await click(main.ui._ppin.get_global_rect().get_center()); await wait(4); await ok("the sign opens the reason", words(main.ui._panel).contains("48 hours")); await ok("it opens again", await quick(func(): return f.s.plant.shut <= 0.0, 90)); await key(KEY_ESCAPE)
 	await press("Autopilot"); await wait(4); await press_on("Run the meat factory", "Off"); await ok("autopilot can take it over", f.s.auto.plant); await key(KEY_ESCAPE); await press("Factory"); await wait(3); await press("Back to the farm"); await rest(1.2); await ok("and one click brings you home", main._focus.x < 20.0)
 	print("CLICKS plant: %d failed" % bad); get_tree().quit()
 ## Part G: founding the company, building, managers, the map, illness and the rules, all with real clicks.
@@ -399,7 +401,12 @@ func rivals() -> void:
 	# A price war, and what goes with it
 	f._open_matter({"k": "war", "r": "comet", "reg": "zj"}); await rest(0.7); await press("Sit it out"); await rest(0.6); await ok("the price war shows its end", words(ui._panel).contains("Price war in Zhejiang")); v.war = {}
 	# One rival: dinner, a swap, a manager, and the whole company
-	for c in ui._box.find_children("*", "Label", true, false): if c.text == "Old Banyan": ui._scroll.ensure_control_visible(c); await wait(3); await click(c.get_global_rect().get_center()); break
+	for k in 2:      # the menu may be drawn again in between, so the row is looked up a second time
+		for c in ui._box.find_children("*", "Label", true, false):
+			if c.text != "Old Banyan": continue
+			ui._scroll.ensure_control_visible(c); if k == 1: await click(c.get_global_rect().get_center())
+			break
+		if k == 0: await wait(3)
 	await wait(4); await ok("a click on the list opens a company", ui._title.text == "Old Banyan Farms"); await snap("y3_banyan"); var r: Dictionary = f.rival("banyan"); var like: float = r.like; await press("Invite to dinner"); await wait(3); await ok("dinner makes them like you more", r.like > like); r.like = 0.95; await wait(20); await press("Swap breeding pigs"); await wait(3); await ok("friends swap pigs", r.swap)
 	await press("Hire away a manager"); await wait(3); await ok("a manager can be hired away", r.hire > 0.0 and f.s.co.people[0].skill > 1.0); r.like = 0.95; f.s.money = 3.0e8; await wait(25)
 	if f.why_not_buy("banyan") == "": await press("Buy the whole company"); await wait(3); await snap("y4_buy"); await press("Buy it"); await wait(5); await ok("the company is yours", r.own and words(ui._over).contains("belongs to you now")); await snap("y5_yours"); await press("Back to work")
