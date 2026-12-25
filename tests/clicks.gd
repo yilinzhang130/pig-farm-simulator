@@ -465,7 +465,7 @@ func grow() -> void:
 	f.quiet = true; for i in 3: f.s.money = 40000.0; f.auto_build("finish", Vector2i(8, 6))
 	f.quiet = false; f.s.money = 60.0; main.redraw(); await rest(1.2); await ok("without money there is still something to do", f.moves()[0].can); await press("choices"); await wait(4); await ok("the Grow menu opens", ui._title.text == "Grow"); await snap("g2_now")
 	# Pigs of another company
-	await press("Raise pigs"); await wait(4); await snap("g3_raise"); await press("Take them in"); await wait(3); await ok("they bring their pigs and pay at once", f.s.raise.jobs.size() == 1 and f.s.money > 100.0); print("      $%d for %d pigs" % [f.s.money, f.s.raise.jobs[0].n if f.s.raise.jobs else 0])
+	await press("Raise pigs"); await wait(4); await snap("g3_raise"); await press("Take them in"); await rest(0.8); await ok("they bring their pigs and pay at once", f.s.raise.jobs.size() == 1 and f.s.money > 100.0); print("      $%d for %d pigs" % [f.s.money, f.s.raise.jobs[0].n if f.s.raise.jobs else 0])
 	# Land
 	f.s.money = 60000.0; await press("Land"); await wait(4); await press_on("The west meadow", "Rent, "); await wait(4); await ok("the meadow is rented", f.has_land("meadow") and f.s.land.meadow.how == "rent"); await press_on("The west meadow", "Buy it"); await wait(4); await ok("and bought", f.s.land.meadow.how == "own")
 	await press_on("The rice terraces", "Buy, "); await wait(4); await press_on("The rice terraces", "Vegetables"); await wait(4); await ok("vegetables are sown", f.s.land.get("terrace", {}).get("crop", "") == "greens"); await snap("g4_land")

@@ -361,13 +361,16 @@ func fix_faults() -> String:
 func faults_bill() -> int: return faults().reduce(func(n, f): return n + fault_cost(f), 0)
 
 ## Money worth keeping back: feed and wages until the next pigs are ready to sell.
+## Does this pig eat feed that you pay for? Piglets drink milk.
+func _i_feed(p) -> bool: return not p.mum
+func mouths() -> int: return s.pigs.reduce(func(n, p): return n + (1 if _i_feed(p) else 0), 0)
 func burn() -> float:   # dollars a minute
-	var mouths: int = s.pigs.filter(func(p): return not p.mum).size()
-	return (mouths * 0.38 if _barns.is_empty() else appetite()) * sack_price() + power_cost() + plant_burn() + s.staff.reduce(func(n, w): return n + w.wage, 0.0) * D.PAY[s.pay].wage
+	var many := mouths()
+	return (many * 0.38 if _barns.is_empty() else appetite()) * sack_price() + power_cost() + plant_burn() + s.staff.reduce(func(n, w): return n + w.wage, 0.0) * D.PAY[s.pay].wage
 ## Sacks a minute the whole herd eats.
 func appetite() -> float:
 	var kg := 0.0
-	for p in s.pigs: if not p.mum: kg += (0.12 * pow(real_kg(p), 0.68) * p.eat if p.kind == "pig" else 3.4 * pow(bulk(p), 0.68)) * _from_you(p, room(p.room)) * (1.35 if _barns.has(p.room) else 1.0)
+	for p in s.pigs: if _i_feed(p): kg += (0.12 * pow(real_kg(p), 0.68) * p.eat if p.kind == "pig" else 3.4 * pow(bulk(p), 0.68)) * _from_you(p, room(p.room)) * (1.35 if _barns.has(p.room) else 1.0)
 	return kg * 60.0 / D.DAY / D.SACK_KG
 func reserve() -> float:
 	var waits := []
@@ -402,7 +405,7 @@ func _bank(dt: float) -> void:
 	if s.red_t < D.RESCUE.wait: return
 	s.red_t = 0.0; var coming := 0.0
 	for t in s.trucks: if t.kind == "feed": coming += t.n
-	var mouths: int = s.pigs.filter(func(p): return not p.mum).size(); var eat: float = mouths * 0.38 if _barns.is_empty() else appetite()
+	var many := mouths(); var eat: float = many * 0.38 if _barns.is_empty() else appetite()
 	var n := clampi(int(eat * clampf(first_sale() + 2.0, 3.0, 8.0) - s.sacks - coming), 0, maxi(0, int(store_max() - s.sacks - coming)))
 	var sum: float = -s.money + n * sack_price(); s.loan += sum * 1.1; s.money = 0.0; s.stats.spent += n * sack_price(); s.books.out.feed = s.books.out.get("feed", 0.0) + n * sack_price()
 	if n: _truck("feed", {"n": n}, D.DELIVERY)
@@ -426,10 +429,10 @@ func _auto_cash() -> void:
 func _auto_feed() -> void:
 	var coming := 0.0
 	for t in s.trucks: if t.kind == "feed": coming += t.n
-	var mouths: int = s.pigs.filter(func(p): return not p.mum).size()
+	var many := mouths()
 	var eat := appetite() if not _barns.is_empty() else 0.0     # minutes of feed, counted for the pigs a big farm really has
-	if mouths == 0 or s.sacks + coming > minf(store_max() * 0.5, 12.0 + maxf(mouths * 1.6, eat * 2.5)): return
-	var n := mini(int(minf(store_max(), 16.0 + maxf(mouths * 2.4, eat * 4.5)) - s.sacks - coming), int(maxf(s.money * 0.45, tab_max() - s.tab) / sack_price()))
+	if many == 0 or s.sacks + coming > minf(store_max() * 0.5, 12.0 + maxf(many * 1.6, eat * 2.5)): return
+	var n := mini(int(minf(store_max(), 16.0 + maxf(many * 2.4, eat * 4.5)) - s.sacks - coming), int(maxf(s.money * 0.45, tab_max() - s.tab) / sack_price()))
 	if n >= 5 or (n >= 3 and s.sacks < 5.0): order_feed(n)
 func _auto_deliver() -> void:
 	var order: Array = s.deals.duplicate(); order.sort_custom(func(a, b): return a.due < b.due)
