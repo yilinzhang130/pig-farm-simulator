@@ -4,11 +4,11 @@ const D = preload("res://scripts/data.gd")
 const Lang = preload("res://scripts/lang.gd")
 static func T(s: String) -> String: return Lang.t(s)
 const M = preload("res://scripts/models.gd")
-const Farm = preload("res://scripts/choices.gd")
+const Farm = preload("res://scripts/firm.gd")
 const Barn = preload("res://scripts/barnlook.gd")
 const HygLook = preload("res://scripts/hyglook.gd")
 const Scenery = preload("res://scripts/scenery.gd")
-const Ui = preload("res://scripts/landui.gd")
+const Ui = preload("res://scripts/firmui.gd")
 const Vet = preload("res://scripts/vetlook.gd")
 const Plant = preload("res://scripts/plantlook.gd")
 const Sound = preload("res://scripts/sound.gd")
@@ -71,7 +71,7 @@ func _ready() -> void:
 func language(to: String) -> void:
 	save(); playing = false; Lang.use(to, true); get_tree().reload_current_scene()
 func start(breed: String, easy := false, kind := "village") -> void:
-	farm.new_farm(breed, 0, kind); for k in ["new_v4", "new_v5", "new_v6", "new_v7", "new_v8", "new_feed", "new_land"]: farm.s.tips[k] = true
+	farm.new_farm(breed, 0, kind); for k in ["new_v4", "new_v5", "new_v6", "new_v7", "new_v8", "new_feed", "new_land", "new_move"]: farm.s.tips[k] = true
 	_begin()
 	if easy: farm.run_all(true); ui.note(T("Autopilot is running your farm. Watch it grow, and step in whenever you like."))
 	else: ui.note(T("Welcome to your farm. Start with the job at the top left."))
@@ -99,10 +99,10 @@ func resume() -> void:
 	elif farm.came_from < 10: ui.whats_new_rivals()
 	ui.reading = farm.came_from < 10
 	if farm.came_from < 9: ui.also_rivals()
-	news = []
-	for k in [["new_feed", ui.whats_new_feed], ["new_land", ui.whats_new_land]]:
-		if farm.came_from >= 10 and not farm.s.tips.has(k[0]): news.append(k)
-		farm.s.tips[k[0]] = true
+	news = []; var chief: bool = farm.came_from >= 10 and not farm.s.co.home.asked and farm.why_not_hand_over() == ""      # a company owner hears about managers, not about small farms
+	for k in [["new_firm", ui.whats_new_firm], ["new_feed", ui.whats_new_feed], ["new_land", ui.whats_new_land], ["new_move", ui.whats_new_move]]:
+		if chief if k[0] == "new_firm" else farm.came_from >= 10 and not farm.s.tips.has(k[0]) and not (chief and k[0] in ["new_land", "new_move"]): news.append(k)
+		if k[0] != "new_firm": farm.s.tips[k[0]] = true
 	_tell_news()
 ## One piece of news at a time. The next waits until the first is read and no menu is open.
 var news := []
@@ -111,6 +111,7 @@ func _tell_news() -> void:
 	news.pop_front()[1].call(); ui.reading = true
 func _begin() -> void:
 	playing = true; paused = false; go("farm"); Scenery.modern(farm.s.mode == "modern"); redraw(); focus = Vector3(11, 0, 13); far = 31.0
+	if farm.home_run(): ui.see(ui.biggest())         # the company comes first
 func save() -> void:
 	if not playing: return
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
@@ -135,10 +136,9 @@ func _process(dt: float) -> void:
 	_camera(dt); _watch(dt)
 	for z in Scenery.live(farm, 0.0 if paused else dt, _focus): if playing: sound.play(z, -3.0 if z == "bang" else 0.0)
 	sound.live(farm, dt, _focus, _far, Scenery.now.rain, paused or not playing)
+	if playing: _save_t += dt; if _save_t > 10.0: _save_t = 0.0; save()
 	_show_boards(dt); firm.live(0.0 if paused else dt); spread.visible = firm.place == "farm"; if firm.place != "farm": return      # the farm goes on, but nobody is looking
 	_show_rooms(); _show_showers(dt); _show_pigs(dt); _show_people(dt); spread.live(ui.health); plant.live(0.0 if paused else dt, _focus, _far); plant.after(0.0 if paused else dt); _show_lorries(dt); _show_ghost()
-	_save_t += dt
-	if _save_t > 10.0: _save_t = 0.0; save()
 ## A sound from a building of the site you are looking at.
 func _firm_sound(what: String, sid: int, uid: int, loud: float) -> void:
 	if firm.place != "site" or firm.sid != sid or not firm.units.has(uid): return
@@ -165,13 +165,17 @@ func _camera(dt: float) -> void:
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): v.z += 1
 		focus += v.rotated(Vector3.UP, yaw) * dt * far * 0.6
 	match firm.place:
-		"site": focus = Vector3(clampf(focus.x, -16, 86), 0, clampf(focus.z, Firm.SITE.z, Firm.SITE.z + 38.0)); far = clampf(far, 14.0, 128.0)
+		"site":
+			var room: AABB = firm.floor_box()
+			if room.size == Vector3.ZERO: focus = Vector3(clampf(focus.x, -16, firm.wide() + 2.0), 0, clampf(focus.z, Firm.SITE.z, Firm.SITE.z + 38.0)); far = clampf(far, 14.0, 128.0)
+			elif far > 30.0: ui.step_out()
+			else: focus = Vector3(clampf(focus.x, room.position.x, room.end.x), room.position.y + 0.55, clampf(focus.z, room.position.z, room.end.z)); far = clampf(far, 6.5, 31.0)
 		"map": focus = Vector3(clampf(focus.x, -18, 18), 0, clampf(focus.z, Firm.MAP.z - 18.0, Firm.MAP.z + 18.0)); far = clampf(far, 26.0, 104.0)
 		_: focus = Vector3(clampf(focus.x, D.GROUND.meadow.rect.position.x, D.PLOT.end.x + 2.0), 0, clampf(focus.z, D.GROUND.terrace.rect.position.y + 6.0, D.GROUND.south.rect.end.y)); far = clampf(far, 7.0, 58.0)
 	var k := 1.0 - exp(-dt * 9.0)
 	_focus = _focus.lerp(focus, k); _yaw = lerp_angle(_yaw, yaw, k); _far = lerpf(_far, far, k)
 	var pitch := deg_to_rad(lerpf(40.0, 54.0, clampf((_far - 11.0) / 40.0, 0, 1)) - 8.0 * clampf((11.0 - _far) / 4.0, 0, 1))
-	if firm.place == "site": pitch = deg_to_rad(lerpf(30.0, 37.0, clampf((_far - 20.0) / 60.0, 0, 1)))
+	if firm.place == "site": pitch = deg_to_rad(lerpf(30.0 if firm.inside.is_empty() else 27.0, 37.0, clampf((_far - 20.0) / 60.0, 0, 1)))
 	elif firm.place == "map": pitch = deg_to_rad(52.0)
 	cam.position = _focus + Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, _yaw) * _far; cam.look_at(_focus)
 
@@ -184,6 +188,14 @@ func go(to: String, id := 0) -> void:
 		_: focus = Vector3(13, 0, 12); far = 32.0
 	_focus = focus; _far = far * 1.12
 func back() -> void: if firm.place != "farm": go("farm")
+## Onto one floor of a building, close enough to see every pig, and out again.
+func walk(sid: int, uid: int, i: int) -> void:
+	if firm.place != "site" or firm.sid != sid: go("site", sid)
+	firm.live(0.0); firm.inside = {"unit": uid, "floor": i}; var room: AABB = firm.floor_box(); if room.size == Vector3.ZERO: firm.inside = {}; return
+	focus = Vector3(room.position.x + 7.4, room.position.y + 0.55, room.end.z - 1.6); far = 13.5; yaw = 0.0; panning = false
+func step_out() -> void:
+	if firm.inside.is_empty(): return
+	firm.inside = {}; focus.y = 0.0; focus.z = Firm.SITE.z + 7.0; far = 48.0
 func at(o, y := 0.0) -> Vector3: return Vector3(o.x, y, o.y)
 func _show_rooms() -> void:
 	for r in farm.s.rooms:
@@ -443,7 +455,9 @@ func _near(list: Array, mouse: Vector2, high: float, reach: float):
 	return best
 func set_tool(what: String, kind := "") -> void:
 	if what: back()
-	tool = what; tool_kind = kind; drag_from = null; side = 0; turned = false; Scenery.grid(what in ["build", "item", "remove"])
+	tool = what; tool_kind = kind; drag_from = null; side = 0; turned = false; Scenery.grid(what in ["build", "item", "remove", "move", "size"])
+	if what == "" and ghost: ghost.visible = false; ui.hint(""); _ghost_key = ""
+	pick_room = 0; if what in ["move", "size"] and kind: _pick_up(int(kind), Vector2i(-1, -1))
 func _unhandled_input(e: InputEvent) -> void:
 	if not playing: return
 	if e is InputEventPanGesture: focus += Vector3(e.delta.x, 0, e.delta.y).rotated(Vector3.UP, yaw) * far * 0.012
@@ -456,10 +470,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				else: ui.close()
 			KEY_R:
 				if tool == "build": side = (side + 1) % 4; turned = true; sound.play("click")
+				elif tool == "move" and pick_room: turns = (turns + 1) % 4; side = (side + 1) % 4; turned = true; sound.play("click")
+			KEY_G: if tool in ["move", "size"] and pick_room: side = (side + 1) % 4; turned = true; sound.play("click")
 			KEY_Q: yaw -= PI / 4
 			KEY_E: yaw += PI / 4
 			KEY_SPACE: toggle_pause()
-			KEY_H: ui.health_view()
+			KEY_H: if ui._hud.b_health.visible: ui.health_view()
 	elif e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: far *= 0.93
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: far *= 1.07
@@ -480,6 +496,7 @@ func _press(m: Vector2) -> void:
 	press = {"at": m, "who": 0, "panned": false}
 	if firm.place != "farm": return
 	if tool == "build": drag_from = tile(m)
+	elif tool == "size" and pick_room: drag_from = tile(m); _grab(ground(m))
 	elif tool == "":
 		var w = _near(farm.s.staff, m, 0.75, 30.0 * 30.0 / _far)
 		if w: press.who = w.id
@@ -492,12 +509,16 @@ func _release(m: Vector2) -> void:
 		if who and r: ui.note(T("%s will work in the %s first") % [who.name, D.ROOMS[r.kind].name.to_lower()] if not who.you else T("You start on whatever this pen needs"))
 		return
 	if p.panned: panning = false; return
-	if firm.place != "farm": _pick_firm(firm.pick(cam.project_ray_origin(m), cam.project_ray_normal(m))); return
+	if firm.place != "farm":
+		var from := cam.project_ray_origin(m); var dir := cam.project_ray_normal(m)
+		if firm.inside: var k: int = firm.pick_pig(from, dir); if k >= 0: sound.play("snort", -4.0); ui.open_mate(firm.sid, firm.inside.unit, firm.inside.floor, k); return
+		_pick_firm(firm.pick(from, dir)); return
 	if tool == "build": _build(m); return
 	if tool == "item":
 		var why: String = farm.place_item(tool_kind, tile(m)); _result(why, "build")
 		if why == "" and not Input.is_key_pressed(KEY_SHIFT): set_tool("")
 		return
+	if tool in ["move", "size"]: _shape(m); return
 	if tool == "remove":
 		var r = farm.room_at(tile(m))
 		if r: _result(farm.remove_room(r.id), "build")
@@ -515,10 +536,46 @@ func _release(m: Vector2) -> void:
 func _pick_firm(q: Dictionary) -> void:
 	if q.is_empty(): ui.close(); return
 	sound.play("click")
+	if q.has("abroad"): ui.open_orders(); return
 	if q.has("region"): ui.open_region_card(q.region)
+	elif firm.inside: ui.close()
 	elif q.has("unit"): ui.open_unit(firm.sid, q.unit)
 	elif q.has("office"): ui.open_company()
 	else: ui.open_site(firm.sid); ui._to_build()
+# ---------------------------------------------------------------- moving a room, or changing its size
+var pick_room := 0               # the room in your hands
+var grip := Vector2i.ZERO        # where you hold it while moving; which sides you pull while changing its size
+var turns := 0                   # quarters it was turned to the right
+var _shape_now := []             # the place and side that were checked last, and what came out
+func _pick_up(id: int, at_tile: Vector2i) -> void:
+	var r = farm.room(id); if r == null: return
+	pick_room = id; turns = 0; side = r.side; turned = false; drag_from = null; _shape_now = []; grip = at_tile - Vector2i(r.x, r.y) if at_tile.x >= 0 else Vector2i(r.w / 2, r.h / 2)
+	if at_tile.x < 0: focus = Vector3(r.x + r.w / 2.0, 0, r.y + r.h / 2.0); far = maxf(far, 24.0)
+## Takes hold of the sides nearest to where you press.
+func _grab(g: Vector3) -> void:
+	var q: Rect2i = farm.rect(farm.room(pick_room)); var u := (g.x - q.position.x) / q.size.x; var v := (g.z - q.position.y) / q.size.y
+	grip = Vector2i(-1 if u < 0.3 else 1 if u > 0.7 else 0, -1 if v < 0.3 else 1 if v > 0.7 else 0)
+	if grip == Vector2i.ZERO: grip = Vector2i(-1 if u < 0.5 else 1, 0) if absf(u - 0.5) > absf(v - 0.5) else Vector2i(0, -1 if v < 0.5 else 1)
+func shape_rect(m: Vector2) -> Rect2i:
+	var r = farm.room(pick_room); var q: Rect2i = farm.rect(r); var need: Vector2i = D.ROOMS[r.kind].min
+	if tool == "move": var size := q.size if turns % 2 == 0 else Vector2i(q.size.y, q.size.x); return Rect2i(tile(m) - (grip if turns == 0 else size / 2), size)
+	if drag_from == null: return q
+	var by: Vector2i = tile(m) - drag_from; var a := q.position; var b := q.end
+	if grip.x < 0: a.x = mini(a.x + by.x, b.x - need.x)
+	elif grip.x > 0: b.x = maxi(b.x + by.x, a.x + need.x)
+	if grip.y < 0: a.y = mini(a.y + by.y, b.y - need.y)
+	elif grip.y > 0: b.y = maxi(b.y + by.y, a.y + need.y)
+	return Rect2i(a, b - a)
+func _check_shape(q: Rect2i) -> Array:       # [place, side, why not, when]
+	if _shape_now and _shape_now[0] == q and _shape_now[4] == side and Time.get_ticks_msec() - _shape_now[3] < 300: return _shape_now
+	var sd: int = side if turned else farm.refit_side(pick_room, q, side); _shape_now = [q, sd, farm.why_not_refit(pick_room, q, sd), Time.get_ticks_msec(), side]; return _shape_now
+func _shape(m: Vector2) -> void:
+	if pick_room == 0:
+		var r = farm.room_at(tile(m)); if r: sound.play("lift"); _pick_up(r.id, tile(m))
+		return
+	var q := shape_rect(m); drag_from = null; if tool == "size" and q == farm.rect(farm.room(pick_room)) and side == farm.room(pick_room).side: return
+	var id := pick_room; _shape_now = []; var got: Array = _check_shape(q)
+	if _result(farm.refit(id, q, got[1], turns), "build"): set_tool("")
 func _result(why: String, good: String) -> bool:
 	if why: ui.note(why, true); sound.play("no"); return false
 	sound.play(good); return true
@@ -533,7 +590,8 @@ func _build(m: Vector2) -> void:
 	if _result(farm.build(tool_kind, q, side if turned else farm.best_side(tool_kind, q)), "build"):
 		if not Input.is_key_pressed(KEY_SHIFT): set_tool("")
 ## What a room of this size would hold, shown while it is being drawn.
-func _holds(q: Rect2i) -> String:
+func _holds(q: Rect2i, have = null) -> String:
+	if have: var n: int = farm._fits(have, q); return "" if n < 2 else T(", %d birth places") % n if have.kind == "farrow" else T(", holds %d mothers") % n if have.kind == "breed" else T(", holds %d pigs") % n
 	var r := {"kind": tool_kind, "w": q.size.x, "h": q.size.y}
 	match tool_kind:
 		"grow": return T(", holds %d pigs") % int(q.size.x * q.size.y * 0.75)
@@ -553,22 +611,39 @@ func _show_ghost() -> void:
 	elif tool == "item":
 		var t := tile(m); var why: String = farm.why_not_item(tool_kind, t); ui.hint(why if why else T("Click to place the %s, $%d") % [D.ITEMS[tool_kind].name.to_lower(), D.ITEMS[tool_kind].cost], why != "")
 		_ghost_box(Rect2i(t, Vector2i.ONE), Color(0.95, 0.25, 0.2, 0.45) if why else Color(0.35, 0.85, 0.45, 0.45), -1)
+	elif tool in ["move", "size"]:
+		var r = farm.room(pick_room) if pick_room else farm.room_at(tile(m))
+		if pick_room and r == null: set_tool(""); return
+		if pick_room == 0: ui.hint(T("Click the building you want to move") if tool == "move" else T("Click the building you want to make bigger or smaller")); _ghost_box(farm.rect(r) if r else Rect2i(tile(m), Vector2i.ONE), Color(0.95, 0.75, 0.25, 0.45), -1); return
+		var q := shape_rect(m); var got := _check_shape(q); var same: bool = q == farm.rect(r) and got[1] == r.side; var cost: int = farm.refit_cost(r, q, got[1]); var price := T("costs %s") % ui.cash(cost) if cost > 0 else T("gives %s back") % ui.cash(-cost) if cost < 0 else T("free")
+		if tool == "move": ui.hint(T("Move the mouse, and click where it should stand. R turns the building, G only its gate") if same else got[2] if got[2] else T("Click to put it here: %s. R turns the building, G only its gate") % price, not same and got[2] != "")
+		elif same: ui.hint(T("Pull a side or a corner. A new tile costs %s, and you get %s back for one you give up. G turns the gate") % [ui.cash(farm.tile_price(r)), ui.cash(farm.tile_price(r) * D.MOVE.back)])
+		else: ui.hint(got[2] if got[2] else T("%d by %d tiles%s: %s. %s") % [q.size.x, q.size.y, _holds(q, r), price, T("Let go to build it") if drag_from != null else T("Click to build it")], got[2] != "")
+		_ghost_box(q, Color(0.95, 0.75, 0.25, 0.40) if same else Color(0.95, 0.25, 0.2, 0.45) if got[2] else Color(0.35, 0.85, 0.45, 0.45), got[1], tool == "size")
 	else:
 		var r = farm.room_at(tile(m)); ui.hint(T("Click a room to take it down. You get half the money back"))
 		_ghost_box(farm.rect(r) if r else Rect2i(tile(m), Vector2i.ONE), Color(0.95, 0.45, 0.2, 0.45), -1)
-func _ghost_box(q: Rect2i, c: Color, sd: int) -> void:
-	var key := "%s%s%d" % [q, c, sd]
+func _ghost_box(q: Rect2i, c: Color, sd: int, knobs := false) -> void:
+	var key := "%s%s%d%s" % [q, c, sd, knobs]
 	if key == _ghost_key: return
 	_ghost_key = key
 	for n in ghost.get_children(): n.queue_free()
 	var mid := Vector3(q.position.x + q.size.x / 2.0, 0.3, q.position.y + q.size.y / 2.0); M.part(ghost, M.box(q.size.x, 0.5, q.size.y), mid, M.mat(c, 0.9)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if knobs: for x in [0.0, 0.5, 1.0]: for z in [0.0, 0.5, 1.0]: if x != 0.5 or z != 0.5: M.part(ghost, M.ball(0.26), Vector3(q.position.x + x * q.size.x, 1.35, q.position.y + z * q.size.y), M.mat(Color("ffd23c"), 0.5, 0.5))
 	if sd >= 0:
 		var d: Vector2i = farm.door_of(q, sd); var o: Vector2 = Vector2(d) + Vector2(0.5, 0.5) + Vector2(farm.SIDES[sd]) * 0.75
 		M.part(ghost, M.box(0.85, 0.12, 0.85), Vector3(o.x, 0.1, o.y), M.mat(Color("ffd23c"), 0.6, 0.6))
 
 # ---------------------------------------------------------------- events from the farm
+## While a manager runs the old farm, only what matters to the company reaches you elsewhere.
+func _hush(kind: String, d: Dictionary) -> bool:
+	if not farm.home_run() or firm.place == "farm" or kind.begins_with("co_") or kind.begins_with("riv") or kind.begins_with("ring"): return false
+	if kind == "auto": return not (d.text.begins_with(T("Company: ")) or d.text.begins_with(T("Rivals: ")))
+	return not kind in ["home", "news", "won", "tech", "season", "plant_fever", "plague_here", "built", "item", "removed", "guard", "hooked"]
 func _on_event(kind: String, d: Dictionary) -> void:
 	if ui == null: return
+	if _hush(kind, d): if kind == "upgraded" and rooms.has(d.get("room", 0)): rooms[d.room].queue_free(); rooms.erase(d.room)
+	if _hush(kind, d): return
 	ui.farm_news(kind, d)
 	match kind:
 		"built", "item", "removed", "upgraded":
@@ -728,6 +803,22 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"ring": if not farm.s.auto.calls: sound.play("chime")
 		"ring_done": sound.play("coin" if d.cash else "chime", -3.0); ui.note(d.text + (T(". +%s") % ui.cash(d.cash) if d.cash else ""))
 		"ring_over": ui.note(T("All the fans are on again"))
+		"refit": ui.note(T("%s has its new place") % d.name if d.bigger == 0 else T("%s is bigger now") % d.name if d.bigger > 0 else T("%s is smaller now") % d.name)
+		"co_field": sound.play("chime"); ui.note(T("The field next to your site in %s is yours. Room for two more buildings") % d.name)
+		"co_abroad": sound.play("chime"); ui.note(T("%s buys your pork from today") % d.name)
+		"co_moved": sound.play("lift"); ui.note(T("The two buildings changed places") if d.swap else T("%s walks to its new plot") % d.name)
+		"co_floor_off": sound.play("hammer"); ui.note(T("%s has one floor less") % d.name)
+		"home":
+			sound.play("chime"); if d.on: ui.step_done(T("%s runs the old farm now") % d.name + (T(". Your company had already met %d of its goals") % d.met.size() if d.met else ""), int(d.gift))
+			else: ui.note(T("You run the old farm yourself again. Everything is as you left it"))
+		"home_ask": sound.play("chime"); ui.offer(T("Your company has outgrown the old farm"), T("Look"), ui.ask_home)
+		"co_order": if not farm.s.auto.company: sound.play("chime", -4.0); ui.offer(T("%s: %s pigs, %.1f%% above the market") % [d.name, ui.num(d.n), d.plus * 100.0], T("See"), ui.open_orders)
+		"co_order_take": sound.play("click"); ui.note(T("Order taken: %s") % d.name)
+		"co_order_done": sound.play("coin"); sound.play("chime"); ui.step_done(T("the order of %s, for %s extra") % [d.name, ui.cash(d.paid)], 0)
+		"co_order_late": sound.play("no"); ui.note(T("%s did not get %s of the pigs they ordered. You pay %s") % [d.name, ui.num(d.n), ui.cash(d.fine)], true)
+		"co_find": sound.play("snort" if d.good else "no", -3.0); ui.note(d.text, not d.good)
+		"co_fixed": sound.play("hammer", -6.0); ui.note(T("Put right: %s") % d.text)
+		"co_full": ui.offer(T("%s: as heavy as they get, so they are sold now") % d.where, T("See"), func(): ui.open_unit(d.site, d.unit))
 
 # ---------------------------------------------------------------- rivals
 var _news_t := -99.0

@@ -16,7 +16,8 @@ Start with one pig barn. End with six-storey pig buildings, your own meat factor
 - **Feed is a strategy.** Maize, soybean meal, wheat and local feeds each have a moving price. Choose a recipe for every age, buy ahead, and keep it dry.
 - **A modern AI farm.** Microphones that hear coughs, cameras that weigh pigs, inspection robots and a control room.
 - **Your own meat factory.** Fresh cuts, sausage, bacon, and hams that gain value as they age.
-- **A pig company.** Six-storey buildings, sites in eight regions, managers and contract farmers.
+- **A pig company.** Six-storey buildings, sites in eight regions, managers and contract farmers. Walk onto any floor, choose how every group of 1,000 pigs is raised, take big orders, and sell pork across the sea.
+- **Buildings that move.** Move, turn or resize a pen or a barn with the pigs inside.
 - **Always a next step.** Rent or buy more land, grow your own feed, raise pigs for other companies, and collect four permits in any order. The telephone rings every few minutes.
 - **Six rivals.** They compete for your orders, your land and your people. Fight them, befriend them or buy them.
 - **Autopilot.** Hand over one part of the farm, or all of it, and watch.
@@ -58,11 +59,12 @@ Click a sign over a pen to have that job done first. Pick anyone up with the mou
 | W A S D, or drag the land | Move the view |
 | Mouse wheel | Zoom |
 | Q, E | Turn the view |
-| R | Turn a gate while building |
+| R | Turn a gate while building, or a building while you move it |
+| G | Put the gate on another side while moving or resizing a building |
 | Shift | Build another |
 | Space | Pause |
 
-Not sure what to build? Open **Plan**. Too much to do? Open **Autopilot**.
+Not sure what to do? The card **What can I do now?** always shows the next step, its cost and the wait. Too much to do? Open **Autopilot**.
 
 ## Good to know
 
@@ -83,7 +85,7 @@ Get [Godot 4.8](https://godotengine.org/download), import this folder and press 
 | `scripts` | The game. Rules and graphics are kept apart, so the farm can run without a screen |
 | `assets` | Baked models, textures, sounds and music |
 | `tools` | The scripts that made the assets |
-| `tests` | 93 groups of rule tests, a robot that plays with real clicks, and the picture taker |
+| `tests` | 132 groups of rule tests, a robot that plays with real clicks, and the picture taker |
 | `press` | Pictures you may use to write about the game |
 
 Run every rule test with `tests/all.sh <path to Godot>`.

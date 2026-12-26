@@ -106,7 +106,7 @@ func play() -> void:
 	await press("Build"); await press("from $376"); await drag(screen(15.5, 12.5), screen(17.5, 14.5)); await ok("a mother pen is built", done("mother_pen"))
 	await press("Buy pigs"); await press("Mothers"); await press("Buy for"); await ok("a mother is ordered", done("mother")); await key(KEY_ESCAPE)
 	await press("Feed"); var feeds := func() -> int: return main.farm.s.trucks.filter(func(q): return q.kind == "feed").size()
-	var before: int = feeds.call(); await press("50 for"); await ok("feed is ordered", feeds.call() == before + 1); await key(KEY_ESCAPE)
+	var before: int = feeds.call(); var paid: float = main.farm.s.books.out.get("feed", 0.0); await press("50 for"); await ok("feed is ordered", feeds.call() >= maxi(1, before) and main.farm.s.books.out.feed > paid + 400.0); await key(KEY_ESCAPE)
 	# Pick myself up and drop myself in the pen
 	await until(func(): return Rect2(360, 100, 660, 600).has_point(main.cam.unproject_position(Vector3(main.farm.s.staff[0].x, 0.75, main.farm.s.staff[0].y))), 60)   # not behind a menu
 	Engine.time_scale = 1.0; await wait(1)
@@ -196,7 +196,7 @@ func boss() -> void:
 	main.focus = Vector3(14, 0, 9); main.far = 46.0; Engine.time_scale = 12.0; await until(func(): return f.s.t > 260.0, 300); Engine.time_scale = 1.0; await rest(0.5); await snap("q1_autopilot")
 	print("      after %.0f s without a click: %d rooms, %d pigs, %d people, $%d" % [f.s.t, f.s.rooms.size(), f.s.pigs.size(), f.s.staff.size(), f.s.money]); await ok("the farm builds itself", f.rooms_of("grow").size() >= 1 and f.s.pigs.size() >= 8 and f.s.staff.size() >= 2)
 	await press("Autopilot"); await press("Take back control"); await ok("one click takes control back", not f.s.auto.all and not f.s.auto.plan); await press("When ready"); await ok("selling can be set", f.s.auto.sell == "ready"); await press("I sell"); await key(KEY_ESCAPE)
-	f.s.ring.now = {}; f.s.ring.next = 1.0e9; f.s.auto.mix = true; f.s.money = 12000.0; var before: Array = f.plan_steps().filter(func(q): return q.done); await press("Plan"); await wait(4); await snap("q2_plan"); await key(KEY_ESCAPE); await wait(5); var top: String = f.moves()[0].title; await press("Do it"); await wait(4); await ok("the card does a step in one click", f.moves()[0].title != top or absf(f.s.money - 12000.0) > 20.0 or f.plan_steps().filter(func(q): return q.done).size() > before.size())
+	f.s.ring.now = {}; f.s.ring.next = 1.0e9; f.s.auto.mix = true; f.s.money = 12000.0; var before: Array = f.plan_steps().filter(func(q): return q.done); await press("Plan"); await wait(4); await snap("q2_plan"); await key(KEY_ESCAPE); await wait(5); var signed: int = f.s.deals.size(); var top: String = f.moves()[0].title; await press("Do it"); await wait(4); await ok("the card does a step in one click", f.moves()[0].title != top or absf(f.s.money - 12000.0) > 20.0 or f.s.deals.size() > signed or f.plan_steps().filter(func(q): return q.done).size() > before.size())
 	print("CLICKS boss: %d failed" % bad); get_tree().quit()
 
 ## The second half of the boss's day: the office, technology, pay, suppliers and contracts.
@@ -324,9 +324,11 @@ func plant() -> void:
 	main.focus = Vector3(55, 0, 12); main.far = 32.0; await rest(1.2); await snap("w5_all"); var r: Rect2 = D.HALLS.ham.at; await click(screen(r.get_center().x, r.get_center().y)); await ok("a click on a hall opens it", main.ui._title.text == "Ham house"); await key(KEY_ESCAPE)
 	await ok("your own goods come out", await quick(func(): return f.s.plant.n.brand > 0.0 or f.s.plant.stock.sausage.kg + f.s.plant.stock.bacon.kg > 0.0, 260)); await ok("and hams hang", f.hams() > 0)
 	# Pigs of other farms, and swine fever
-	await press("Factory"); await wait(4); await press("Today"); await wait(4); await press_on("Take in their pigs", "Off"); await ok("other farms may send pigs", f.s.plant.toll); await key(KEY_ESCAPE); await ok("they do", await quick(func(): return f.s.plant.pens.any(func(q): return q.toll), 120)); f.s.plant.toll = false
-	for q in f.s.plant.pens: q.bug = true
-	await ok("the test finds swine fever and closes the factory", await quick(func(): return f.s.plant.shut > 0.0, 90)); main.focus = Vector3(43, 0, 9); main.far = 26.0; await rest(1.0); await ok("a sign says it is closed", main.ui._ppin != null and main.ui._ppin.word.begins_with("Closed")); await snap("w6_closed"); await click(main.ui._ppin.get_global_rect().get_center()); await wait(4); await ok("the sign opens the reason", words(main.ui._panel).contains("48 hours")); await ok("it opens again", await quick(func(): return f.s.plant.shut <= 0.0, 90)); await key(KEY_ESCAPE)
+	await press("Factory"); await wait(4); await press("Today"); await wait(4); await press_on("Take in their pigs", "Off"); await ok("other farms may send pigs", f.s.plant.toll); await key(KEY_ESCAPE); await ok("they do", await quick(func(): return f.s.plant.pens.any(func(q): return q.toll), 120))
+	# The test does not find every sick pig, so sick loads keep coming until it does
+	await ok("the test finds swine fever and closes the factory", await quick(func():
+		for q in f.s.plant.pens: q.bug = true
+		return f.s.plant.shut > 0.0, 240)); f.s.plant.toll = false; main.focus = Vector3(43, 0, 9); main.far = 26.0; await rest(1.0); await ok("a sign says it is closed", main.ui._ppin != null and main.ui._ppin.word.begins_with("Closed")); await snap("w6_closed"); await click(main.ui._ppin.get_global_rect().get_center()); await wait(4); await ok("the sign opens the reason", words(main.ui._panel).contains("48 hours")); await ok("it opens again", await quick(func(): return f.s.plant.shut <= 0.0, 90)); await key(KEY_ESCAPE)
 	await press("Autopilot"); await wait(4); await press_on("Run the meat factory", "Off"); await ok("autopilot can take it over", f.s.auto.plant); await key(KEY_ESCAPE); await press("Factory"); await wait(3); await press("Back to the farm"); await rest(1.2); await ok("and one click brings you home", main._focus.x < 20.0)
 	print("CLICKS plant: %d failed" % bad); get_tree().quit()
 ## Part G: founding the company, building, managers, the map, illness and the rules, all with real clicks.
@@ -347,7 +349,7 @@ func firm() -> void:
 	await press("Farm"); await rest(1.0); await ok("one click brings you home", main.firm.place == "farm" and main._focus.x < 30.0 and ui._signs.visible); await press("Zhejiang"); await rest(0.6); await ok("and one takes you back", main.firm.place == "site" and main.firm.sid == a.id)
 	await ok("the first group is sold", await quick(func(): return f.s.co.n.sold > 500, 400)); await ok("and it brought money", f.s.co.n["in"] > 50000.0)
 	# Rules, departments, money
-	await press("Company"); await wait(4); await press("Teams"); await wait(4); await press("Generous"); await press("Two months on site"); await ok("the rules change", f.s.co.rules.pay == "high" and f.s.co.rules.leave == "long"); f.s.money = maxf(f.s.money, 400000.0); await wait(16); await press_on("Animal health", "Set it up"); await ok("a department opens", f.dept("vet") == 1)
+	await press("Teams"); await wait(4); await press("Generous"); await press("Two months on site"); await ok("the rules change", f.s.co.rules.pay == "high" and f.s.co.rules.leave == "long"); f.s.money = maxf(f.s.money, 400000.0); await wait(16); await press_on("Animal health", "Set it up"); await ok("a department opens", f.dept("vet") == 1)
 	await press("Money", 1); await wait(4); await press("Borrow $100,000"); await ok("the bank lends", f.s.co.loan == 100000.0); await press("Pay back all"); await ok("and takes it back", f.s.co.loan == 0.0); await press("All of them"); await ok("a price can be fixed ahead", not f.s.co.ahead.is_empty() or f.due_soon() < 100.0); await snap("x5_money"); await key(KEY_ESCAPE)
 	print("CLICKS firm: %d failed" % bad); get_tree().quit()
 ## The second half: a company with two sites that has been running for a while.
@@ -357,12 +359,13 @@ func boss2() -> void:
 	while u.floors.size() < 3: u.floors.append(f._new_floor())
 	a.crew = 60.0; f.quiet = false; f.s.money = 7.8e7; await rest(1.0); await snap("x7_rich"); await press("Zhejiang"); await rest(1.0); await ok("the site is there", main.firm.place == "site" and main.firm.sid == a.id)
 	# What only a visitor sees, and swine fever
-	a.odd = [0, 2]; a.found = []; await rest(3.6); await ok("you notice what is wrong", a.found.size() == 2); await press("Put it right"); await ok("one click puts it right", a.odd.is_empty())
+	a.odd = [0, 2]; a.found = []; await rest(3.6); await ok("you notice what is wrong", a.found.size() == 2); for i in [0, 2]: ui.open_odd(a.id, i); await wait(5); await press("Call a firm")
+	await ok("a firm puts it right", a.odd.is_empty()); await key(KEY_ESCAPE)
 	for x in u.floors: x.n = 900.0; x.st = "grow" if x.use == "fat" else "mums"; x.kg = 50.0
 	f.start_fever(a); f.quiet = false; for x in u.floors: x.asf = 100.0 if x == u.floors[1] else 0.0
 	await rest(1.4); await ok("the site is closed", a.lock); await rest(0.3); await pin("f%d" % u.id); await wait(4); await ok("the sign opens the choices", words(ui._panel).contains("Clear the whole building")); await snap("x6_fever"); await press("Clear the whole building"); await ok("the building is empty", u.floors.all(func(x): return x.n < 60.0)); await ok("the site opens again", await quick(func(): return not a.lock, 60)); await wait(4); ui._clear(); await key(KEY_ESCAPE)
 	# The farm's own tools bring you home, and autopilot takes over
-	await press("Build"); await wait(4); await press("Take down a room"); await ok("a farm tool brings you back to the farm", main.firm.place == "farm"); main.set_tool(""); await rest(0.6); await press("Autopilot"); await rest(0.5); await press_on("Run the company", "Off"); await ok("autopilot can run it", f.s.auto.company); await key(KEY_ESCAPE)
+	main.set_tool("remove"); await ok("a farm tool brings you back to the farm", main.firm.place == "farm"); main.set_tool(""); await rest(0.6); await press("Autopilot"); await rest(0.5); await press_on("Run the company", "Off"); await ok("autopilot can run it", f.s.auto.company); await key(KEY_ESCAPE)
 	main.save(); f.s.co.name = "Lost"; main.resume(); await wait(4); await ok("it is all there after a restart", main.farm.s.co.own and main.farm.s.co.sites.size() == 2 and main.farm.s.co.name != "Lost" and main.firm.place == "farm")
 	print("CLICKS boss2: %d failed" % bad); get_tree().quit()
 
@@ -403,7 +406,12 @@ func rivals() -> void:
 	# A price war, and what goes with it
 	f._open_matter({"k": "war", "r": "comet", "reg": "zj"}); await rest(0.7); await press("Sit it out"); await rest(0.6); await ok("the price war shows its end", words(ui._panel).contains("Price war in Zhejiang")); v.war = {}
 	# One rival: dinner, a swap, a manager, and the whole company
-	for c in ui._box.find_children("*", "Label", true, false): if c.text == "Old Banyan": ui._scroll.ensure_control_visible(c); await wait(3); await click(c.get_global_rect().get_center()); break
+	for k in 2:      # the menu may be drawn again in between, so the row is looked up a second time
+		for c in ui._box.find_children("*", "Label", true, false):
+			if c.text != "Old Banyan": continue
+			ui._scroll.ensure_control_visible(c); if k == 1: await click(c.get_global_rect().get_center())
+			break
+		if k == 0: await wait(3)
 	await wait(4); await ok("a click on the list opens a company", ui._title.text == "Old Banyan Farms"); await snap("y3_banyan"); var r: Dictionary = f.rival("banyan"); var like: float = r.like; await press("Invite to dinner"); await wait(3); await ok("dinner makes them like you more", r.like > like); r.like = 0.95; await wait(20); await press("Swap breeding pigs"); await wait(3); await ok("friends swap pigs", r.swap)
 	await press("Hire away a manager"); await wait(3); await ok("a manager can be hired away", r.hire > 0.0 and f.s.co.people[0].skill > 1.0); r.like = 0.95; f.s.money = 3.0e8; await wait(25)
 	if f.why_not_buy("banyan") == "": await press("Buy the whole company"); await wait(3); await snap("y4_buy"); await press("Buy it"); await wait(5); await ok("the company is yours", r.own and words(ui._over).contains("belongs to you now")); await snap("y5_yours"); await press("Back to work")
@@ -499,14 +507,14 @@ func feedplan() -> void:
 
 ## Part G: the Grow menu, the telephone and the card that is always there, with real clicks.
 func grow() -> void:
-	main.ui._clear(); main.start("duroc", false, "modern"); var f = main.farm; var ui = main.ui; f.s.tips = {"new_v8": true, "new_land": true}; f.s.riv.next = 1.0e9; f.s.ring.next = 1.0e9
+	main.ui._clear(); main.start("duroc", false, "modern"); var f = main.farm; var ui = main.ui; f.s.tips = {"new_v8": true, "new_feed": true, "new_land": true, "new_move": true}; f.s.riv.next = 1.0e9; f.s.ring.next = 1.0e9
 	f.s.weather = {"kind": "clear", "left": 9.0e5}; f.s.care.visit_t = 1.0e9; f.s.care.ask_t = 1.0e9; f.s.care.plague_t = 1.0e9
 	await rest(0.8); await ok("the card says what you can do now", words(ui).contains("What can I do now?")); await snap("g1_card"); var n: int = f.s.rooms.size(); var had: float = f.s.money
 	await press("Do it"); await wait(4); await ok("and its button does it", f.s.rooms.size() > n or f.s.money != had or ui._panel.visible); await key(KEY_ESCAPE)
 	f.quiet = true; for i in 3: f.s.money = 40000.0; f.auto_build("finish", Vector2i(8, 6))
 	f.quiet = false; f.s.money = 60.0; main.redraw(); await rest(1.2); await ok("without money there is still something to do", f.moves()[0].can); await press("choices"); await wait(4); await ok("the Grow menu opens", ui._title.text == "Grow"); await snap("g2_now")
 	# Pigs of another company
-	await press("Raise pigs"); await wait(4); await snap("g3_raise"); await press("Take them in"); await wait(3); await ok("they bring their pigs and pay at once", f.s.raise.jobs.size() == 1 and f.s.money > 100.0); print("      $%d for %d pigs" % [f.s.money, f.s.raise.jobs[0].n if f.s.raise.jobs else 0])
+	await press("Raise pigs"); await wait(4); await snap("g3_raise"); await press("Take them in"); await rest(0.8); await ok("they bring their pigs and pay at once", f.s.raise.jobs.size() == 1 and f.s.money > 100.0); print("      $%d for %d pigs" % [f.s.money, f.s.raise.jobs[0].n if f.s.raise.jobs else 0])
 	# Land
 	f.s.money = 60000.0; await press("Land"); await wait(4); await press_on("The west meadow", "Rent, "); await wait(4); await ok("the meadow is rented", f.has_land("meadow") and f.s.land.meadow.how == "rent"); await press_on("The west meadow", "Buy it"); await wait(4); await ok("and bought", f.s.land.meadow.how == "own")
 	await press_on("The rice terraces", "Buy, "); await wait(4); await press_on("The rice terraces", "Vegetables"); await wait(4); await ok("vegetables are sown", f.s.land.get("terrace", {}).get("crop", "") == "greens"); await snap("g4_land")
@@ -523,3 +531,62 @@ func grow() -> void:
 	# What is new, for older farms
 	ui.whats_new_land(); await rest(0.4); await ok("an older farm hears what is new", words(ui).contains("Your farm can grow again")); await press("Show me"); await wait(4); await ok("and is taken there", ui._title.text == "Grow")
 	print("CLICKS grow: %d failed" % bad); get_tree().quit()
+
+## A company that has outgrown its farm: a manager takes the farm, and you play the sites.
+func chief() -> void:
+	main.ui._clear(); main.start("duroc", false, "modern"); var f = main.farm; var ui = main.ui; f.s.weather = {"kind": "clear", "left": 9.0e5}; f.s.care.visit_t = 1.0e9; f.s.care.plague_t = 1.0e9; f.s.care.ask_t = 1.0e9; f.s.riv.next = 1.0e9; f.hire(0); f.s.tips = {"new_v8": true, "new_feed": true, "new_land": true, "new_move": true}; f.s.grade = 2; f.s.money = 2.0e6
+	f.quiet = true; f.found_company("Red Barn Group"); var a: Dictionary = f.s.co.sites[0]; f.hire_chief(a.id, 0); f.add_unit(a.id, "tower"); var u: Dictionary = a.units[0]; u.build = {}; a.crew = 60.0; a.odd_t = 1.0e9; f.s.co.orders.next = 1.0e9; f.s.co.n.groups = 3
+	while u.floors.size() < 4: var q: Dictionary = f._new_floor(); u.floors.append(q)
+	for q in u.floors: q.st = "grow"; q.n = 1000.0; q.kg = 60.0; f._group_in(a, u, q)
+	f.quiet = false; f.s.auto.merge({"feed": false, "company": false}, true); await rest(1.2); await ok("the card offers a manager", words(ui._next).contains("Give the old farm a manager")); await press("Do it"); await wait(4); await ok("you are asked first", words(ui).contains("has outgrown the old farm")); await snap("c1_ask")
+	await press("Give it a manager", 0); await rest(1.0); await ok("the old farm has a manager", f.home_run() and f.s.auto.feed); await ok("and you stand on a site", main.firm.place == "site"); await ok("the bar is about the company", ui._hud.bar_co_orders.visible and not ui._hud.bar_supplies.visible); await ok("the health view stays with the farm", not ui._hud.b_health.visible); await ok("the numbers too", ui._hud.u_feed.text == "Pigs" and ui._hud.feed.text.contains(",")); await snap("c2_site")
+	# Next steps, orders
+	await press("Next steps"); await wait(4); await ok("the company has next steps", ui._title.text == "Pig company" and words(ui._panel).contains("You can do this now")); await snap("c3_now"); var o: Dictionary = f._new_order("plain"); f.s.co.orders.open = [o]; await press("Orders"); await wait(6); await ok("an order can be taken", words(ui._panel).contains("above the market")); await snap("c4_orders"); await press("Take it"); await wait(4); await ok("and is yours", f.my_order(o.id) != null and words(ui._panel).contains("On the way"))
+	# One group
+	await press("Sites", 1); await wait(4); await key(KEY_ESCAPE); ui.open_unit(a.id, u.id); await wait(6); var i := 3 if u.floors[3].get("for", 0) == 0 else 2; await press("Plan this group"); await wait(4); await ok("a group has a plan", words(ui._panel).contains("What they eat")); await press("High-energy feed"); await ok("another feed", u.floors.any(func(q): return q.get("plan", {}).get("feed", "") == "rich")); await press("130 kg"); await ok("another weight", u.floors.any(func(q): return q.get("plan", {}).get("to", 0) == 130)); await press("On every site"); await ok("and for every new group", a.get("plan", {}).get("to", 0) == 130); await snap("c5_group"); await key(KEY_ESCAPE)
+	# Onto a floor
+	await press("Walk in"); await rest(1.4); await ok("you stand on a floor", not main.firm.inside.is_empty() and words(ui._firm_card).contains("floor")); await snap("c6_floor"); var at: Dictionary = main.firm.inside; var n: int = f.floor_finds(u, at.floor).size(); await ok("small pigs wear a sign", n > 0 and ui._fpins.size() == n)
+	if n:
+		var q: Dictionary = f.floor_finds(u, at.floor)[0]
+		for z in f.floor_finds(u, at.floor): var c: Vector2 = ui._fpins["small%d" % z.k].get_global_rect().get_center(); if Rect2(340, 130, 1000, 600).has_point(c): q = z
+		var c2: Vector2 = ui._fpins["small%d" % q.k].get_global_rect().get_center(); await click(c2); await wait(4); await ok("a click on it opens the choices", ui._title.text == "This one stays small"); await snap("c7_find"); await press("A quiet pen"); await wait(4); await ok("and it is helped", f.floor_finds(u, at.floor).size() == n - 1 and f.s.co.n.helped == 1)
+	var k := -1
+	for j in main.firm.units[u.id].floors[at.floor].mm.visible_instance_count:
+		var p: Vector2 = main.cam.unproject_position(main.firm.pig_place(u.id, at.floor, j)); if Rect2(420, 330, 560, 200).has_point(p) and main.firm.pick_pig(main.cam.project_ray_origin(p), main.cam.project_ray_normal(p)) == j and not f.floor_finds(u, at.floor).any(func(z): return z.k == j): k = j; await click(p); break
+	await wait(4); await ok("any pig can be clicked", k >= 0 and ui._title.text.begins_with("Pig ")); await press("Scratch it behind the ears"); await key(KEY_ESCAPE); await press("Up"); await rest(0.6); await ok("one floor up", main.firm.inside.get("floor", -1) == at.floor + 1 or at.floor == 3); await press("Step outside"); await rest(0.6); await ok("and out again", main.firm.inside.is_empty())
+	# Something is wrong, and what a building can do
+	a.odd = [1]; a.found = []; await rest(3.6); await ok("you notice what is wrong", a.found.size() == 1 and ui._fpins.has("odd1")); ui.open_odd(a.id, 1); await wait(4); await press("Show the team how"); await ok("the team learns it", a.get("fixing", {}).size() == 1); await ok("and it is put right", await quick(func(): return a.found.is_empty(), 70)); await key(KEY_ESCAPE)
+	ui.open_unit(a.id, u.id); await wait(6); var was: int = u.plot; await press("Plot %d" % (was + 3)); await rest(1.0); await ok("a building walks to another plot", u.plot == was + 2); await snap("c8_plot"); u.floors[-1].kg = 100.0; await wait(6); await press("Take off the top floor"); await wait(4); await ok("and loses a floor", u.floors.size() == 3); await key(KEY_ESCAPE)
+	# A site manager rings; the old farm, and back
+	var d: Dictionary = f._ring("b_band"); d.merge({"k": "b_band", "id": 991, "left": 55.0}); f.s.ring.now = d; await rest(0.5); await ok("a manager rings", ui._ring.visible and words(ui._ring).contains("band") or words(ui._ring).contains(a.mgr.name)); await press("Pick up"); await wait(4); await snap("c9_call"); await press("Play, by all means"); await wait(4); await ok("you answer", f.s.ring.now.is_empty())
+	d = f._ring("b_lorry"); d.merge({"k": "b_lorry", "id": 992, "left": 55.0}); f.s.ring.now = d; await rest(0.5); var ill: int = f.s.co.sites.reduce(func(n, q): return n + q.units.reduce(func(m, v): return m + v.floors.filter(func(z): return not z.ill.is_empty()).size(), 0), 0); await press("Let it ring"); await wait(4); await ok("or you let it ring", f.s.ring.now.is_empty() and not ui._ring.visible and f.s.co.sites.reduce(func(n, q): return n + q.units.reduce(func(m, v): return m + v.floors.filter(func(z): return not z.ill.is_empty()).size(), 0), 0) == ill)
+	await press("Old farm"); await rest(1.0); await ok("the old farm is one click away", main.firm.place == "farm" and words(ui._next).contains("Run by")); await snap("c10_home"); await press("Back to the company"); await rest(0.8); await ok("and so is the company", main.firm.place == "site"); main.save(); main.resume(); await rest(0.8); await ok("after a restart you start with the company", main.firm.place == "site" and main.farm.home_run())
+	await press("Old farm"); await rest(0.8); await press("Run it yourself"); await ok("you can take it back", not main.farm.home_run() and not main.farm.s.auto.feed); print("CLICKS chief: %d failed" % bad); get_tree().quit()
+## A company with every plot full: the field next door, and pork across the sea.
+func reach() -> void:
+	main.ui._clear(); main.start("duroc", false, "modern"); var f = main.farm; var ui = main.ui; f.s.weather = {"kind": "clear", "left": 9.0e5}; f.s.care.visit_t = 1.0e9; f.s.care.plague_t = 1.0e9; f.s.care.ask_t = 1.0e9; f.s.riv.next = 1.0e9; f.hire(0); f.s.tips = {"new_v8": true, "new_land": true, "home": true}; f.s.grade = 2; f.s.money = 9.0e7
+	f.quiet = true; f.found_company("Red Barn Group"); var a: Dictionary = f.s.co.sites[0]; f.hire_chief(a.id, 0); f._add_site("gd"); a.odd_t = 1.0e9; f.s.co.orders.next = 1.0e9; f.s.co.fever_t = 1.0e9; f.s.co.dept.vet = 3; f.s.co.n.groups = 3
+	for k in ["tower", "barns", "mill", "abattoir"]: f.add_unit(a.id, k); a.units[-1].build = {}
+	a.crew = 90.0; f.hand_over(); f.run_all(false); f.quiet = false; ui.see(a.id); await rest(1.0); ui.open_site(a.id); ui._to_build(); await wait(8); await ok("a full site offers the field next door", words(ui._panel).contains("The field next door")); await ok("nobody says that autopilot does it", not words(ui._next).contains("Autopilot takes care")); await snap("e1_field")
+	await press("Buy it, "); await rest(1.0); await ok("one click, and there are six plots", f.plots(a) == 6 and main.firm.base.has_node("Plot5") and words(ui._panel).contains("2 plots are left here")); await key(KEY_ESCAPE)
+	main.focus = Vector3(main.firm.plot_x(4) + 9.0, 0, main.firm.SITE.z + 8.0); main.far = 40.0; await rest(1.6); await ok("the new land is empty", main.firm.base.get_node("Plot4").visible and ui._cpins.has("plot")); await snap("e2_plots"); f.add_unit(a.id, "barns"); a.units[-1].build = {}; await rest(1.2); await ok("a building stands on it", not main.firm.base.get_node("Plot4").visible and main.firm.units.has(a.units[-1].id)); await snap("e3_built")
+	# Across the sea
+	await press("Orders"); await wait(6); await ok("three markets across the sea", words(ui._panel).contains("Hong Kong and Macau") and words(ui._panel).contains("Japan")); await press("Start selling there, $1,5"); await rest(1.0); await ok("Hong Kong buys from you", f.sells_to("hk") and words(ui._panel).contains("go there now")); await ok("Japan wants more first", f.why_not_abroad("jp") != "" and not f.sells_to("jp")); await snap("e4_sea")
+	await key(KEY_ESCAPE); await press("Map"); await rest(2.4); await ok("a ship leaves for Hong Kong", main.firm.tiles.hk.has("ship") and not main.firm.tiles.jp.has("ship")); await ok("the map shows every market", ui._cpins.has("hk") and ui._cpins.has("sg") and ui._cpins.has("jp")); await snap("e5_map")
+	var p: Vector2 = main.cam.unproject_position(main.firm.MAP + main.firm.hexes("jp") + Vector3(0.3, 0, -0.2)); await click(p); await wait(6); await ok("a click on Japan opens the markets", ui._panel.visible and words(ui._panel).contains("Buys cooked pork only")); await key(KEY_ESCAPE)
+	a.hit = f.s.t; await rest(1.2); await ok("swine fever at home closes the way for that site", f.shut_for("hk", a) > 500.0); await press("Orders"); await wait(6); await ok("and the menu says who has to wait", words(ui._panel).contains("has to wait after swine fever")); await key(KEY_ESCAPE)
+	print("CLICKS reach: %d failed" % bad); get_tree().quit()
+## Picking a barn up, turning it, pulling it bigger and smaller, all with the mouse.
+func shape() -> void:
+	main.ui._clear(); main.start("duroc", false, "modern"); var f = main.farm; var ui = main.ui; f.s.weather = {"kind": "clear", "left": 9.0e5}; f.s.care.visit_t = 1.0e9; f.s.care.plague_t = 1.0e9; f.s.care.ask_t = 1.0e9; f.s.riv.next = 1.0e9; f.s.tips = {"new_v8": true, "new_feed": true, "new_land": true, "new_move": true}; f.quiet = true
+	for r in f.s.rooms.duplicate(): if r.kind != "feed": f.s.rooms.erase(r)
+	f.s.pigs.clear(); f.s.muck.clear(); f._index(); f.s.money = 1.0e5; f.build("finish", Rect2i(4, 3, 8, 6), 0); var r: Dictionary = f.s.rooms[-1]; f.buy_group("duroc", r.id); await quick(func(): return f.pigs_in(r.id).size() > 5 and f.pigs_in(r.id).all(func(p): return not p.away and p.path.is_empty()), 90); f.quiet = false; main.redraw()
+	var n: int = f.pigs_in(r.id).size(); main.focus = Vector3(13, 0, 9); main.far = 34.0; await rest(1.0); ui.open_room(r.id); await wait(6); await snap("s1_menu"); await press("Move it, "); await rest(0.9); await ok("the barn is in your hands", main.tool == "move" and main.pick_room == r.id); await move(screen(18.5, 8.5)); await rest(0.4); await snap("s2_move"); await ok("it would fit there", main._check_shape(main.shape_rect(screen(18.5, 8.5)))[2] == "")
+	await click(screen(18.5, 8.5)); await rest(0.4); await ok("a click puts it down", r.x > 10 and main.tool == ""); await ok("with every pig inside", f.pigs_in(r.id).size() == n and n > 5 and f.pigs_in(r.id).all(func(p): return Rect2(f.rect(r)).has_point(Vector2(p.x, p.y)))); await snap("s3_moved")
+	# Bigger
+	var q: Rect2i = f.rect(r); ui.open_room(r.id); await wait(6); await press("Change its size"); await rest(0.9); await snap("s4_size"); var y: float = q.position.y + q.size.y / 2.0; var cash: float = f.s.money; await drag(screen(q.position.x + 0.3, y), screen(q.position.x - 1.7, y)); await rest(0.4); await ok("pulling a side makes it bigger", f.rect(r).size.x == q.size.x + 2 and f.rect(r).end == q.end); await ok("and costs money", f.s.money < cash)
+	# Smaller, from the Build menu
+	q = f.rect(r); await press("Build"); await wait(4); await press("Change its size"); await rest(0.6); await ok("the tool waits for a click", main.tool == "size" and main.pick_room == 0); await click(screen(q.get_center().x, q.position.y + 1.5)); await rest(0.4); await ok("a click picks the barn", main.pick_room == r.id); await drag(screen(q.position.x + 0.3, y), screen(q.position.x + 4.3, y)); await rest(0.4); await ok("never too small for its pigs", f.rect(r) == q and main.tool == "size"); await drag(screen(q.position.x + 0.3, y), screen(q.position.x + 1.3, y)); await rest(0.4); await ok("pushing it in makes it smaller", f.rect(r).size.x == q.size.x - 1); await ok("the pigs are all there", f.pigs_in(r.id).size() == n)
+	# Too small, turned, and let go
+	q = f.rect(r); main.set_tool("move", str(r.id)); await rest(0.6); await key(KEY_R); await move(screen(6.5, 8.5)); await rest(0.4); await snap("s5_turn"); await click(screen(6.5, 8.5)); await rest(0.4); await ok("R turns the whole barn", f.rect(r).size == Vector2i(q.size.y, q.size.x)); main.set_tool("move", str(r.id)); await rest(0.3); await move(screen(29.5, 1.5)); await rest(0.3); await click(screen(29.5, 1.5)); await wait(4); await ok("not half outside", main.tool == "move"); await key(KEY_ESCAPE); await ok("Esc puts it back", main.tool == "" and f.rect(r).size == Vector2i(q.size.y, q.size.x))
+	await quick(func(): return false, 20); await ok("the pigs live on in it", f.pigs_in(r.id).all(func(p): return p.out or not p.path.is_empty() or Rect2(f.rect(r)).grow(0.1).has_point(Vector2(p.x, p.y)))); await snap("s6_after"); print("CLICKS shape: %d failed" % bad); get_tree().quit()

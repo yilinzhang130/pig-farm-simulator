@@ -61,6 +61,7 @@ func ready(p) -> bool: return not guest(p) and super(p)
 func price(p) -> int: return 0 if guest(p) else super(p)
 func _from_you(p, r) -> float: return 0.0 if guest(p) else super(p, r)
 func room_left(r) -> float: return 0.0 if _hosts.has(r.id) else super(r)
+func _i_feed(p) -> bool: return super(p) and not guest(p)      # the other company sends their feed
 func guest_n() -> int: return s.pigs.filter(guest).size()
 func to_vaccinate(rid: int, tier: String) -> Array: return [] if _hosts.has(rid) else super(rid, tier)
 func hernias() -> Array: return super().filter(func(p): return not guest(p))

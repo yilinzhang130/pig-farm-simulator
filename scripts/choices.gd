@@ -54,14 +54,20 @@ func _tick_ring(dt: float) -> void:
 	if g.now:
 		g.now.left -= dt; if g.now.left <= 0.0: g.now = {}; g.next = _gap_next()
 	else:
-		g.next -= dt; if g.next > 0.0 or herd() < 4 or s.care.ask or s.vet.dealer: return
-		var pool: Array = D.RINGS.keys().filter(func(k): return not g.past.has(k))
+		g.next -= dt; if g.next > 0.0 or _ring_quiet(): return
+		var pool: Array = _callers().filter(func(k): return not g.past.has(k))
 		for i in pool.size(): var j := cr.randi_range(i, pool.size() - 1); var x = pool[i]; pool[i] = pool[j]; pool[j] = x
 		for k in pool:
 			var d := _ring(k); if d.is_empty(): continue
 			d.merge({"k": k, "id": _id(), "left": D.RING.left}); g.now = d; g.n += 1; g.past.append(k); if g.past.size() > 7: g.past.pop_front()
 			_say("ring", {"id": d.id, "k": k}); return
 		g.next = 20.0
+## You do not pick up. They hang up, and nothing else happens.
+func let_ring() -> void: s.ring.now = {}; s.ring.next = _gap_next()
+func _callers() -> Array: return D.RINGS.keys()
+func _ring_quiet() -> bool: return true if herd() < 4 or s.care.ask or s.vet.dealer else false
+func ring_who(c: Dictionary) -> String: return D.RINGS[c.k].who
+func ring_line(c: Dictionary) -> String: return D.RINGS[c.k].line
 func _gap_next() -> float: return cr.randf_range(D.RING.gap[0], D.RING.gap[1])
 ## What you can answer: [{"key", "text", "note", "why"}]. The last one is always free.
 func call_options() -> Array:
@@ -174,16 +180,24 @@ func secs_to(n: float) -> float:
 ## Every step forward, the best first: [{"id", "title", "why", "cost", "gain", "can", "wait", "act", "go"}].
 ## "act" is a call do_move() makes for you. "go" is the menu to open when there is something to choose.
 func moves() -> Array:
+	# Good advice leaves money for feed and wages: a little before something that brings pigs, more before something that only helps later.
+	var bread := maxf(0.0, burn()) * D.KEEP.pigs; var later := maxf(bread, reserve() * D.KEEP.later)
 	var out := []; var add := func(id: String, rank: float, title: String, why: String, cost: float, act: Array, go := "", no := "", gain := "") -> void:
-		out.append({"id": id, "rank": rank, "title": title, "why": why, "cost": cost, "act": act, "go": go, "gain": gain, "no": no if no != T("Not enough money") else "", "can": pays(cost) and no == "", "wait": 0.0 if pays(cost) else secs_to(cost)})
+		var keep: float = 0.0 if cost <= 0.0 or id in ["group", "mate", "hire"] else bread if id in ["plan", "more", "sow", "vaccine"] else later; var thin: bool = pays(cost) and s.money - cost < keep
+		out.append({"id": id, "rank": rank, "title": title, "why": T("First keep %s for feed and wages.") % _money(keep) if thin else why, "cost": cost, "act": act, "go": go, "gain": gain, "no": no if no != T("Not enough money") else "", "can": pays(cost + keep) and no == "", "wait": 0.0 if pays(cost + keep) else secs_to(cost + keep)})
 	var b := main_breed(); var big := modern()
-	if s.ring.now: add.call("ring", 0.0, T("The phone is ringing"), T("%s. One answer costs nothing.") % D.RINGS[s.ring.now.k].who, 0, [], "call")
+	if s.ring.now: add.call("ring", 0.0, T("The phone is ringing"), T("%s. One answer costs nothing.") % ring_who(s.ring.now), 0, [], "call")
 	# Pigs to sell, promises to make, mothers who wait
 	var ripe: Array = s.pigs.filter(func(p): return ready(p) and not p.sale)
 	if ripe.size() >= 2 and s.auto.sell == "off": add.call("sell", 1.0, T("Sell %d pigs") % ripe.size(), T("They are ready, and eat every day they stay."), 0, ["sell"], "", stopped(), "+" + _money(ripe.reduce(func(n, p): return n + price(p), 0)))
 	if s.deals.size() < D.MAX_DEALS and not s.auto.sign: for i in s.offers.size(): var o = s.offers[i]; if o.price >= s.market.price * 0.97 and deal_forecast(o) >= o.want: add.call("deal", 2.0, T("Sign a contract: %s") % D.BUYERS[o.buyer].name, T("%d pigs at $%.2f a kilo. You will have them in time.") % [o.want, o.price], 0, ["deal", o.id], "", "", T("%d%% more than today") % roundi((o.price / s.market.price - 1.0) * 100.0) if o.price > s.market.price * 1.03 else ""); break
 	var wait: Array = s.pigs.filter(func(p): return p.kind == "sow" and p.st == "ready" and p.order.is_empty() and p.ill == "" and not p.away)
 	if wait and s.auto.mate == "off": add.call("mate", 2.5, T("Find a father for %d mother%s") % [wait.size(), "" if wait.size() == 1 else T("s")], T("Every day they wait is a litter later."), mate_cost(best_father(b), false), [], "mate")
+	# Work that piles up makes pigs ill, and that costs more than any wage
+	if short_handed() and s.applicants and not s.auto.hire: add.call("hire", 1.2, T("Hire one more helper"), T("The work piles up, and pigs fall ill in dirty pens."), hire_bill(), ["hire"], "people")
+	# Pigs that need not have been ill
+	var jab := vaccine_advice()
+	if jab: add.call("vaccine", 2.8, T("Vaccinate against %s") % low(D.ILLS[jab.ill].short), T("%d pigs caught it lately. From now on new pigs get the vaccine too.") % jab.n, jab.cost, ["vaccine", jab.ill, jab.tier], "vet")
 	# An empty barn earns nothing
 	var rooms := raise_rooms(); var kept: bool = _wait_for.has("finish")
 	if rooms and not kept:
@@ -211,10 +225,10 @@ func moves() -> Array:
 	if best: add.call("upgrade", 5.2 if no_spot or full else 7.0, T("Upgrade a barn: %s") % low(next_level(best).name), next_level(best).text, upgrade_cost(best), ["upgrade", best.id])
 	# Permits
 	var near := ""; var miss := 99
-	for k in D.PERMIT_ORDER: if not has_permit(k) and not permit_waits(k): var n := permit_left(k); if n < miss and (k != "meat" or plot_open()): miss = n; near = k
+	for k in D.PERMIT_ORDER: if k != "meat" and not has_permit(k) and not permit_waits(k): var n := permit_left(k); if n < miss: miss = n; near = k      # the meat licence is a step of its own: the factory
 	if near:
 		var left: Array = permit_needs(near).filter(func(q): return not q.ok); if left: left.sort_custom(_easier)
-		var todo: String = low(left[0].text) if left else T("ask the office"); var bill: float = left[0].cost if left else permit_fee(near) if near != "meat" else D.LICENCE
+		var todo: String = low(left[0].text) if left else T("ask the office"); var bill: float = left[0].cost if left else permit_fee(near)
 		add.call("permit", 5.6 if miss else 3.2, T("%s: %s") % [D.PERMITS[near].name, todo], T("%d thing%s to go. %s") % [miss, "" if miss == 1 else T("s"), D.PERMITS[near].opens] if miss else D.PERMITS[near].opens, bill, ["permit", near], "permits")
 	# New machines, the factory, the company
 	if s.research.is_empty() and not rooms_of("office").is_empty() and not out.any(func(q): return q.id == "plan" and list[q.act[1]].kind == "tech"):
@@ -229,7 +243,11 @@ func moves() -> Array:
 	# Whoever can pay for nothing at all can still work for somebody else
 	if can_lend() and not out.any(func(q): return q.can and q.id != "ring"): add.call("lend", 9.0, T("Lend a hand on another farm"), T("Back in a minute and a half. Your own farm has two hands less."), 0, ["lend"], "", "", "+" + _money(D.LEND[s.mode]))
 	out.sort_custom(func(x, y): return x.rank + (0.0 if x.can else 20.0 + (minf(900.0, x.wait) if x.wait >= 0.0 else 900.0) / 60.0) < y.rank + (0.0 if y.can else 20.0 + (minf(900.0, y.wait) if y.wait >= 0.0 else 900.0) / 60.0)); return out
-func can_lend() -> bool: return not s.staff.any(lent) and not _fever_near() and (_idle_helper() != null or s.staff.size() == 1)
+func hire_bill() -> float:
+	var top = null; for a in s.applicants: if top == null or _worth(a) > _worth(top): top = a
+	return top.wage * 3.0 if top else 0.0
+func short_handed() -> bool: return s.backlog > 1.2 and s.staff.size() < 12
+func can_lend() -> bool: return s.backlog < 0.6 and not s.staff.any(lent) and not _fever_near() and (_idle_helper() != null or s.staff.size() == 1)
 func _lend() -> String:
 	if not can_lend(): return T("We need everybody here")
 	var w = _idle_helper(); if w == null: w = s.staff[0]
@@ -259,6 +277,24 @@ func _no_room(kind: String, z: Vector2i) -> bool:
 	var k := "%s%s" % [kind, z]
 	if not _room_for.has(k): var keep: float = s.money; s.money = 1.0e9; _room_for[k] = auto_place(kind, z).size.x == 0; s.money = keep
 	return _room_for[k]
+## The vaccine that would have helped most lately, if you do not give it yet: {"ill", "tier", "n", "cost"}.
+func vaccine_advice() -> Dictionary:
+	var had := {}; var best := {}
+	for o in s.sick.open: if o.seen: had[o.ill] = had.get(o.ill, 0) + known(o)
+	for q in s.sick.past: if s.t - q.t - q.secs < D.VACCINE_ADVICE.back: had[q.ill] = had.get(q.ill, 0) + q.n
+	for ill in had:
+		if had[ill] < D.VACCINE_ADVICE.cases or had[ill] <= best.get("n", 0): continue
+		if s.shots.has(ill):
+			if not s.shots[ill] and shot_bill(ill) > 0: best = {"ill": ill, "tier": "", "n": had[ill], "cost": shot_bill(ill)}
+			continue
+		var tier := vaccine_for(ill); if tier == "" or D.VACCINES[tier].vet and rooms_of("vet").is_empty() or s.auto.vacc != "off" and ill in D.VACCINES[s.auto.vacc].covers: continue
+		var many: int = s.rooms.reduce(func(n, r): return n + to_vaccinate(r.id, tier).size(), 0); if many: best = {"ill": ill, "tier": tier, "n": had[ill], "cost": many * jab_cost(tier)}
+	return best
+## Everybody here gets it now, and every new pig from now on.
+func start_vaccine(ill: String, tier: String) -> String:
+	if tier == "": set_shot(ill, true); return ""
+	s.auto.vacc = tier; for r in s.rooms: if to_vaccinate(r.id, tier): order_vaccine(r.id, tier, false)
+	return ""
 func do_move(m: Dictionary) -> String:
 	var a: Array = m.act; if a.is_empty(): return T("Nothing to do")
 	match a[0]:
@@ -275,7 +311,9 @@ func do_move(m: Dictionary) -> String:
 		"plant": return start_plant()
 		"loan": return borrow(loan_need())
 		"feed": return take_advice(a[1])
+		"vaccine": return start_vaccine(a[1], a[2])
 		"lend": return _lend()
+		"hire": return _hire_best()
 		"permit":
 			var left: Array = permit_needs(a[1]).filter(func(q): return not q.ok); if left.is_empty(): return ask_permit(a[1])
 			left.sort_custom(_easier); return permit_step(left[0].do)
@@ -318,7 +356,7 @@ func run_all(on: bool) -> void: super(on); s.auto["calls"] = on
 func more_choices() -> Array:
 	var out := []
 	for m in moves():
-		if m.id in ["sell", "deal", "mate", "group", "plan", "upgrade", "tech", "plant", "company"]: continue
+		if m.id in ["sell", "deal", "mate", "group", "plan", "upgrade", "tech", "plant", "company", "home"]: continue
 		out.append(["call" if m.id == "ring" else m.id, "" if m.can else "goal" if m.no else "money"])
 	return out
 ## What costs nothing: the telephone, pigs of another company in a barn that stands empty, and a day of work for somebody else.
@@ -329,6 +367,6 @@ func play_free() -> bool:
 ## Takes the best step that leaves enough money.
 func play_more(keep: float) -> bool:
 	for m in moves():
-		if not m.can or m.id in ["ring", "loan", "sell", "deal", "mate", "group", "plan", "lend"] or m.cost > 0 and s.money < m.cost + keep: continue
+		if not m.can or m.id in ["ring", "loan", "sell", "deal", "mate", "group", "plan", "lend", "home"] or m.cost > 0 and s.money < m.cost + keep: continue
 		if do_move(m) == "": return true
 	return false

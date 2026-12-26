@@ -36,6 +36,7 @@ func goal_parts() -> Array:
 	if g.has("staff"): out.append(["staff", employees() / float(g.staff), g.staff])
 	if g.has("regions"): out.append(["regions", s.co.sites.size() / float(g.regions), g.regions])
 	if g.has("rank"): out.append(["rank", my_pigs() / float(top_rival()) if my_place() > g.rank else 1.0, g.rank])
+	if g.has("abroad"): out.append(["abroad", s.co.abroad.size() / float(g.abroad), g.abroad])
 	if g.has("cosold"): out.append(["cosold", s.co.n.sold / float(g.cosold), g.cosold])
 	if g.get("tech", 0): out.append(["tech", s.tech.size() / float(g.tech), g.tech])
 	if g.get("deals", 0): out.append(["deals", s.deals_done / float(g.deals), g.deals])
@@ -360,13 +361,15 @@ func fix_faults() -> String:
 func faults_bill() -> int: return faults().reduce(func(n, f): return n + fault_cost(f), 0)
 
 ## Money worth keeping back: feed and wages until the next pigs are ready to sell.
-func mouths() -> int: return s.pigs.filter(func(p): return not p.mum and not p.has("guest")).size()      # pigs of other companies bring their own feed
+## Does this pig eat feed that you pay for? Piglets drink milk.
+func _i_feed(p) -> bool: return not p.mum
+func mouths() -> int: return s.pigs.reduce(func(n, p): return n + (1 if _i_feed(p) else 0), 0)
 func burn() -> float:   # dollars a minute
 	return (mouths() * 0.38 if _barns.is_empty() else appetite()) * sack_price() + power_cost() + plant_burn() + s.staff.reduce(func(n, w): return n + w.wage, 0.0) * D.PAY[s.pay].wage
 ## Sacks a minute the whole herd eats.
 func appetite() -> float:
 	var kg := 0.0
-	for p in s.pigs: if not p.mum: kg += (0.12 * pow(real_kg(p), 0.68) * p.eat if p.kind == "pig" else 3.4 * pow(bulk(p), 0.68)) * _from_you(p, room(p.room)) * (1.35 if _barns.has(p.room) else 1.0)
+	for p in s.pigs: if _i_feed(p): kg += (0.12 * pow(real_kg(p), 0.68) * p.eat if p.kind == "pig" else 3.4 * pow(bulk(p), 0.68)) * _from_you(p, room(p.room)) * (1.35 if _barns.has(p.room) else 1.0)
 	return kg * 60.0 / D.DAY / D.SACK_KG
 func reserve() -> float:
 	var waits := []

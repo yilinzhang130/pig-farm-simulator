@@ -10,18 +10,24 @@
 
 **English:** Unpack and open it. Your computer warns you the first time, because the game carries no paid developer signature. On Windows choose *More info*, then *Run anyway*. On a Mac try to open it once, then choose *Open Anyway* in *System Settings › Privacy & Security*.
 
-**New in 0.4.0**
+**New in 0.5.0**
 
-- **Illness you can watch.** Press H for the Health view: who is ill, who can catch it, and why. Six more real diseases, each with its own decision, among them foot-and-mouth disease, swine flu and piglet diarrhoea.
-- **Feed is a strategy.** Seven ingredients with moving prices, a recipe for every age, silos against damp, and your own feed mill. One button follows the advice, or autopilot runs it all.
-- **Always something next.** More land to buy or rent, your own fields, pigs to raise for other companies, four permits, better barns, and a telephone that rings with small decisions.
-- Farms from 0.3.0 open and carry on. The game tells you what is new.
+- **Your company comes first.** Give the old farm a manager and it runs by itself. Your screen then shows the whole company, with next steps, orders and goals of its own. Take the farm back whenever you like.
+- **More to do on the big sites.** Walk onto any floor, click any pig, and choose what every group of 1,000 eats and when it is sold. Supermarkets and restaurants send big orders, and your managers ring when they need a decision.
+- **Buildings move.** Move, turn or resize a pen or a barn with the pigs inside. Company buildings can change plots, and a tall one can lose its top floor.
+- **Room to grow.** Buy the field next to a full site, and sell pork to Hong Kong and Macau, Singapore and Japan, each with its own rules about swine fever.
+- The card with your next step now also says when to hire somebody and which vaccine would have helped.
+- Fixed: a farm no longer buys feed for the pigs it raises for another company.
+- Farms from 0.4.0 and older open and carry on. The game tells you what is new.
 
-**0.4.0 新内容**
+**0.5.0 新内容**
 
-- **看得见的疫病。** 按H键打开疫病视图：谁病了、谁会被传染、为什么。新增六种真实猪病，包括口蹄疫、猪流感和流行性腹泻，每一种都要你做不同的决定。
-- **饲料要动脑筋。** 七种原料各有行情，每个年龄段有自己的配方，筒仓防潮，还能建自己的饲料加工房。可以一键照建议做，也可以全部交给自动托管。
-- **总有下一步。** 可以买地租地、自己种地、替别的公司代养、申请四种许可、升级猪舍，还有会响的电话等你拿主意。
-- 0.3.0的猪场可以直接打开，继续养。游戏会告诉你有什么变化。
+- **公司排第一。** 给老猪场请个经理，它就自己运转。屏幕上显示的是整个公司，有自己的下一步、订单和目标。想自己管，随时可以收回来。
+- **大分场里有事可做。** 每一层楼都能走进去看，每头猪都能点。每批1,000头吃什么、什么时候卖，由你定。超市和饭馆会下大订单，场长拿不定主意时会给你打电话。
+- **房子搬得动。** 猪圈和猪舍可以搬走、转向、改大改小，里面的猪跟着一起走。公司的大楼可以换地块，高楼还能拆掉顶层。
+- **还能继续扩大。** 分场满了，可以买下旁边的地。猪肉能卖到香港和澳门、新加坡和日本，各地对非洲猪瘟有不同的规定。
+- “现在能做什么？”这张卡现在还会告诉你什么时候该请人、哪种疫苗用得上。
+- 修复：替别的公司养的猪，不再吃你花钱买的饲料。
+- 0.4.0和更早的猪场可以直接打开，继续养。游戏会告诉你有什么变化。
 
 This is an early version. Tell us what is boring, confusing or broken in the [issues](https://github.com/yilinzhang130/pig-farm-simulator/issues).

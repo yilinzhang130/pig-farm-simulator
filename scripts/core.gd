@@ -340,6 +340,9 @@ func build_cost(kind: String, q: Rect2i) -> int: return D.ROOMS[kind].base + D.R
 
 func why_not_build(kind: String, q: Rect2i, side: int) -> String:
 	if D.ROOMS[kind].has("tech") and not s.tech.has(D.ROOMS[kind].tech): return T("Research %s first") % low(D.TECH[D.ROOMS[kind].tech].name)
+	return why_not_here(kind, q, side, build_cost(kind, q))
+## Whether a room can stand here, whatever it is that puts it there.
+func why_not_here(kind: String, q: Rect2i, side: int, cost: float) -> String:
 	var need: Vector2i = D.ROOMS[kind].min
 	if not yards().any(func(y): return y.encloses(q)): return _off_land(q)
 	if q.size.x < need.x or q.size.y < need.y: return T("Needs at least %d by %d tiles") % [need.x, need.y]
@@ -349,7 +352,7 @@ func why_not_build(kind: String, q: Rect2i, side: int) -> String:
 		if q.has_point(Vector2i(r.door[0], r.door[1]) + SIDES[r.side]): return T("This would block the gate of the %s") % D.ROOMS[r.kind].name.to_lower()
 	var out: Vector2i = door_of(q, side) + SIDES[side]
 	if not on_ground(out) or room_at(out) != null: return T("The gate is blocked. Turn the room")
-	if s.money < build_cost(kind, q): return T("Not enough money")
+	if cost > 0.0 and s.money < cost: return T("Not enough money")
 	var trial := {"id": -1, "kind": kind, "x": q.position.x, "y": q.position.y, "w": q.size.x, "h": q.size.y, "side": side, "door": [door_of(q, side).x, door_of(q, side).y], "items": []}
 	var seen := _reach(_ground(trial))
 	for r in s.rooms + [trial]: if not seen.has(Vector2i(r.door[0], r.door[1])): return T("Nobody could walk to every gate")

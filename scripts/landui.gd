@@ -18,20 +18,21 @@ func best_moves() -> Array:
 	return _best
 
 # ---------------------------------------------------------------- what can I do now?
+func _by_itself(farm) -> bool: return farm.s.auto.company if farm.home_run() else farm.s.auto.all
 ## Always on screen: the best next step, what it costs, and how long until you can pay for it.
 func _draw_next() -> void:
 	var farm = main.farm; var list := best_moves(); var m: Dictionary = {}; for q in list: if q.id != "ring" and q.no == "": m = q; break
 	var small: bool = _alert.visible or _order.visible; var n := list.filter(func(q): return q.can).size()
-	var k := "%s %s %s %s %d %s %s %s" % [m.get("id", ""), m.get("title", ""), m.get("cost", 0), m.get("can", false), n, small, m.get("gain", ""), farm.s.auto.all]
+	var k := "%s %s %s %s %d %s %s %s" % [m.get("id", ""), m.get("title", ""), m.get("cost", 0), m.get("can", false), n, small, m.get("gain", ""), _by_itself(farm)]
 	if _next.get_meta("k", "") != k:
 		_next.set_meta("k", k); for c in _next.get_children(): _next.remove_child(c); c.queue_free()
 		var v := col(3); _next.add_child(v); v.add_child(text(T("What can I do now?"), 13, DIM, true))
 		if m:
 			var a := text(m.title, 16, INK, true, true); a.custom_minimum_size.x = 272; v.add_child(a)
 			if m.gain: v.add_child(text(m.gain, 14, GREEN, true, true))
-			if not small: var b := text(m.why, 13, DIM, false, true); b.custom_minimum_size.x = 272; v.add_child(b)
+			if not small or not m.can and farm.pays(m.cost): var b := text(m.why, 13, DIM, false, true); b.custom_minimum_size.x = 272; v.add_child(b)
 		else: v.add_child(text(T("Everything is running. Enjoy the view."), 14, DIM, false, true))
-		if farm.s.auto.all: v.add_child(text(T("Autopilot takes care of it. You can always do it first."), 13, GREEN, false, true))
+		if _by_itself(farm) and m.get("id", "") != "home": v.add_child(text(T("Autopilot takes care of it. You can always do it first."), 13, GREEN, false, true))
 		var h := row(6); v.add_child(h); if m: h.add_child(_move_button(m, 13))
 		h.add_child(button(T("%d choices") % n if n > 1 else T("All choices"), open_grow.bind("now"), "soft", 13)); _next.reset_size.call_deferred()
 	if _next.has_meta("tick") and is_instance_valid(_next.get_meta("b", null)): _next.get_meta("tick").call()
@@ -61,6 +62,8 @@ func _go_to(m: Dictionary) -> void:
 		"feed": open_supplies()
 		"tech": open_tech()
 		"plan": open_plan()
+		"people": open_people()
+		"vet": open_vet()
 		"mate":
 			for p in main.farm.s.pigs: if p.kind == "sow" and p.st == "ready" and p.order.is_empty() and p.ill == "" and not p.away:
 				var r = main.farm.room(p.room); if r and r.kind == "breed": open_group(r.id); return
@@ -80,17 +83,17 @@ func _draw_ring() -> void:
 	var opts: Array = farm.call_options(); var talk: bool = _talk == c.id; var k := "%d%s%s" % [c.id, talk, opts.map(func(o): return o.why)]
 	if _ring.get_meta("k", "") != k and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_ring.set_meta("k", k); for o in _ring.get_children(): _ring.remove_child(o); o.queue_free()
-		var v := col(6); _ring.add_child(v); var h := row(9); v.add_child(h); var ic := Icon.new("phone", 26, Color("4d7a57")); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ic); h.add_child(text(D.RINGS[c.k].who, 17, INK, true, true)); var n := text("", 13, DIM); h.add_child(n); _ring.set_meta("n", n)
+		var v := col(6); _ring.add_child(v); var h := row(9); v.add_child(h); var ic := Icon.new("phone", 26, Color("4d7a57")); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ic); h.add_child(text(farm.ring_who(c), 17, INK, true, true)); var n := text("", 13, DIM); h.add_child(n); _ring.set_meta("n", n)
 		# Only a small strip until you pick up, so it never hides what happens on the farm.
-		if not talk: h.add_child(button(T("Pick up"), func(): _talk = c.id; main.sound.play("click"); _draw_ring(), "main", 14)); h.add_child(button(T("Let it ring"), func(): _pick_up("no"), "soft", 14)); opts = []; _ring.reset_size.call_deferred(); _put_time(c); return
-		var l := text("\u201c%s\u201d" % D.RINGS[c.k].line, 14, INK, false, true); l.custom_minimum_size.x = 364; v.add_child(l)
+		if not talk: h.add_child(button(T("Pick up"), func(): _talk = c.id; main.sound.play("click"); _draw_ring(), "main", 14)); h.add_child(button(T("Let it ring"), func(): main.farm.let_ring(); main.sound.play("click"); _ring.set_meta("k", ""); _again_soon(); _draw_ring(), "soft", 14)); opts = []; _ring.reset_size.call_deferred(); _put_time(c); return
+		var l := text("\u201c%s\u201d" % farm.ring_line(c), 14, INK, false, true); l.custom_minimum_size.x = 364; v.add_child(l)
 		for o in opts:
 			var b := button(o.text, func(): _pick_up(o.key), "soft" if o.key == "no" else "main", 14); b.disabled = o.why != ""; v.add_child(b)
 			if o.note or o.why: var q := text(o.why if o.why else o.note, 13, Color("8a5520") if o.why else DIM, false, true); q.custom_minimum_size.x = 364; v.add_child(q)
 		_ring.reset_size.call_deferred()
 	_put_time(c)
 func _put_time(c: Dictionary) -> void: var left = _ring.get_meta("n", null); if is_instance_valid(left): left.text = clock(maxf(0.0, c.left))
-func _pick_up(key: String) -> void: if ok(main.farm.answer_call(key), "click"): _ring.set_meta("k", ""); _again_soon()
+func _pick_up(key: String) -> void: if ok(main.farm.answer_call(key), "click"): _ring.set_meta("k", ""); _again_soon(); _draw_ring()
 
 # ---------------------------------------------------------------- the Grow menu
 func open_grow(tab := "") -> void:
