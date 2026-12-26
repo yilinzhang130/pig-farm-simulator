@@ -60,11 +60,12 @@ func group_pace(si, f: Dictionary) -> float:
 	var p := plan_of(si, f); return D.GROUP[p.feed].pace * D.GROUP[p.room].pace * (si.slow.k if si.get("slow", {}) else 1.0)
 func group_goes(_si, f: Dictionary) -> bool: return not f.get("hold", false)
 static func _late(kg: float) -> float: return D.FAT.late if kg > D.FAT.from else 1.0
-## Feed is counted while they eat it, so another feed halfway changes only what comes after.
+## Feed is counted while they eat it, so another feed or another price halfway changes only what comes after.
+func _feed_price() -> float: return s.co.feed.k if s.co.get("feed", {}) else 1.0
 func _group_ate(si, f: Dictionary, gain: float, _d: float) -> void:
 	var p := plan_of(si, f); if not f.has("eat"): f.eat = maxf(0.0, f.kg - gain - D.CO.from); f.fine = 0.0
-	f.eat += gain * D.GROUP[p.feed].cost * _late(f.kg); if p.feed == "fine": f.fine += gain
-func group_feed(_si, f: Dictionary) -> float: return f.get("eat", f.kg - D.CO.from) / (D.CO.to - D.CO.from) * (s.co.feed.k if s.co.get("feed", {}) else 1.0)
+	f.eat += gain * D.GROUP[p.feed].cost * _late(f.kg) * _feed_price(); if p.feed == "fine": f.fine += gain
+func group_feed(_si, f: Dictionary) -> float: return f.get("eat", f.kg - D.CO.from) / (D.CO.to - D.CO.from)
 ## People cure their own meat in the south-west, and most of them before the Spring Festival.
 func fat_like(reg: String) -> float: var d := yday(); return D.FAT_LIKE.get(reg, 0.2) * (1.6 if d > 240.0 and d < 335.0 else 1.0)
 func _weight_worth(reg: String, kg: float) -> float: return 1.0 - (104.0 - kg) * 0.007 if kg < 104.0 else 1.0 + maxf(0.0, kg - D.FAT.from) * (D.FAT.like * fat_like(reg) - D.FAT.less)
@@ -76,12 +77,12 @@ func group_forecast(si, u, f: Dictionary, p := {}, ahead := true) -> Dictionary:
 	if p.is_empty(): p = plan_of(si, f)
 	var on: bool = f.st in ["grow", "ship"]; var kg: float = f.kg if on else D.CO.from; var to := maxf(kg, float(p.to)); var L: float = D.CO.to - D.CO.from; var had: Dictionary = f if on else {}
 	var n: float = f.n if on else D.CO_FLOOR * D.GROUP[p.room].n; var secs: float = (to - kg) / L * grow_secs(si, u.kind) / D.GROUP[p.feed].pace / D.GROUP[p.room].pace
-	var late := maxf(0.0, to - maxf(kg, D.FAT.from)); var eat: float = had.get("eat", kg - D.CO.from) + (to - kg - late + late * D.FAT.late) * D.GROUP[p.feed].cost
+	var late := maxf(0.0, to - maxf(kg, D.FAT.from)); var eat: float = had.get("eat", kg - D.CO.from) + (to - kg - late + late * D.FAT.late) * D.GROUP[p.feed].cost * _feed_price()
 	var worth: float = (1.0 + (co_breed(si.breed).meat - 1.0) * 0.5) * to * _group_worth(si.reg, to, (had.get("fine", 0.0) + (to - kg if p.feed == "fine" else 0.0)) / maxf(1.0, to - D.CO.from), evenness(had), p.room)
 	var way := ways_out(si); var market := co_market() * (expected_price(secs) / expected_price(0.0) if ahead else 1.0); var one := reg_price(si.reg, _loads.get(si.reg, 0.0), market) * worth
 	if way.cut > 0.0: one = lerpf(one, reg_price(way.to, _loads.get(way.to, 0.0), market) * worth + D.CO.meat + D.CO.fame * s.plant.fame - meat_road(si.reg, way.to), way.cut)
 	var q := pig_costs(si, u.kind, _sums.get("own", 0.0), not ready_units(si, "mill").is_empty()); var lost: float = had.get("lost", 0.0)
-	var spent: float = (n + lost) * (q.piglet + q.care) + (n + lost * 0.5) * q.feed * eat / L * (s.co.feed.k if s.co.get("feed", {}) else 1.0) + n * (q.haul + q.fee); if had.get("half", false): spent = n * (q.piglet + 75.0 + q.care + q.feed * eat / L * 0.45 + q.haul + q.fee)
+	var spent: float = (n + lost) * (q.piglet + q.care) + (n + lost * 0.5) * q.feed * eat / L + n * (q.haul + q.fee); if had.get("half", false): spent = n * (q.piglet + 75.0 + q.care + q.feed * eat / L * 0.45 + q.haul + q.fee)
 	return {"n": n, "brings": n * one, "net": n * one - spent, "secs": secs, "each": (n * one - spent) / (maxf(0.0, (kg - D.CO.from) / L * grow_secs(si, u.kind)) + secs + D.CO.fill + D.CO.ship + D.CO.wash) * 60.0}
 ## What pays best for this group. More pigs on a floor also means more illness, so a packed floor has to earn clearly more.
 func best_plan(si, u, f: Dictionary) -> Dictionary:
@@ -203,6 +204,8 @@ func open_order(id: int):
 static func order_to(o: Dictionary) -> int: return {"heavy": 130, "light": 100}.get(o.k, 115)
 func order_name(o: Dictionary) -> String: return "%s, %s" % [D.SHOPS[o.shop], D.REGIONS[o.reg].name]
 func order_from(o: Dictionary, si) -> bool: return si.reg == o.reg or not ready_units(si, "abattoir").is_empty()
+## How much of a group can go to this order. Live pigs stay in their region, so elsewhere only what the meat plant can take counts.
+func order_part(o: Dictionary, si) -> float: return 1.0 if si.reg == o.reg else ways_out(si).cut
 ## Whether a group that leaves now counts for this order.
 func order_fits(o: Dictionary, si, f: Dictionary) -> bool:
 	var q: Dictionary = D.ORDERS[o.k]; if not order_from(o, si) or f.kg < q.lo or f.kg > q.hi: return false
@@ -224,10 +227,11 @@ func order_when(o: Dictionary, si, u, f: Dictionary) -> Dictionary:
 func order_groups(o: Dictionary, shy := false) -> Dictionary:
 	var all := []
 	for si in s.co.sites:
+		var part := order_part(o, si); if part <= 0.0: continue
 		for u in si.units:
 			for i in u.floors.size():
 				var f: Dictionary = u.floors[i]; var busy: int = f.get("for", 0); if busy and busy != o.id or f.get("then", 0) and f.then != o.id or shy and _yours(f): continue
-				var w := order_when(o, si, u, f); if w: w.merge({"si": si, "u": u, "i": i, "f": f}); all.append(w)
+				var w := order_when(o, si, u, f); if w: w.n *= part; w.merge({"si": si, "u": u, "i": i, "f": f}); all.append(w)
 	all.sort_custom(func(a, b): return a.secs < b.secs); var need: float = o.n - o.got; var out := {"list": [], "n": 0.0, "secs": 0.0, "ok": false}
 	for w in all: if out.n < need: out.list.append(w); out.n += w.n; out.secs = maxf(out.secs, w.secs)
 	out.ok = out.n >= need * 0.96 and out.secs <= o.left; return out
@@ -270,12 +274,13 @@ func no_order(id: int) -> void: var o = open_order(id); if o: s.co.orders.open.e
 var _took := 0.0
 func _extra(n: float, brings: float) -> float: var was: float = s.riv.tender.get("got", 0.0); var t: Dictionary = s.riv.tender; var out := super(n, brings); _took = maxf(0.0, t.get("got", 0.0) - was); return out
 func _order_extra(si, _u, f: Dictionary, n: float, brings: float) -> float:
-	var out: float = n * brings * f.get("bonus", 0.0); f.erase("bonus"); var left := n - _took; _took = 0.0
+	var out: float = n * brings * f.get("bonus", 0.0); f.erase("bonus"); var left := n - _took; _took = 0.0; var meat: float = n * ways_out(si).cut
 	var list: Array = s.co.orders.mine.duplicate(); list.sort_custom(func(a, b): return int(a.id == f.get("for", 0)) > int(b.id == f.get("for", 0)))
 	for o in list:
 		if left < 1.0: break
 		if not order_fits(o, si, f): continue
-		var k: float = minf(left, o.n - o.got); o.got += k; left -= k; o.paid += k * brings * o.plus; out += k * brings * o.plus
+		var k: float = minf(left if si.reg == o.reg else minf(left, meat), o.n - o.got); if k < 1.0: continue
+		o.got += k; left -= k; meat = minf(meat - (0.0 if si.reg == o.reg else k), left); o.paid += k * brings * o.plus; out += k * brings * o.plus
 		if o.got >= o.n * 0.96: _order_over(o)
 	return out
 func _order_over(o: Dictionary) -> void:
