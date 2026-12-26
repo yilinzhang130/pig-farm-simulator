@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Cuts a big TrueType font down to the characters the browser version needs.
 Players on a computer use their own Chinese font. A browser cannot lend its fonts to a game, so the web version brings one.
-Usage: python3 tools/font.py <full font.ttf> <small font.ttf> [common|all]
-Keeps everything written in scripts/, plus the 3,755 most common Chinese characters (common) or 6,763 (all), so names that players type also show."""
+Usage: python3 tools/font.py <full font.ttf> <small font.ttf> [latin|common|all]
+Keeps everything written in scripts/, plus the 3,755 most common Chinese characters (common) or 6,763 (all), so names that players type also show.
+With latin it keeps only the letters of European languages."""
 import glob, os, struct, sys
 
 def table(d):
@@ -33,6 +34,7 @@ def read_cmap(c):
 
 def wanted(level):
     s = set(range(0x20, 0x7F)) | set(range(0xA0, 0x100)) | set(map(ord, '–—‘’“”…·•×÷≈≤≥→←↑↓°￥¥€£'))
+    if level == 'latin': return s
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts', '*.gd')
     for f in glob.glob(here): s |= {ord(c) for c in open(f, encoding='utf-8').read() if ord(c) > 126}
     for row in list(range(0xA1, 0xA4)) + list(range(0xB0, 0xF8 if level == 'all' else 0xD8)):

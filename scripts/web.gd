@@ -8,6 +8,16 @@ static func missed() -> float:
 	var now := Time.get_unix_time_from_system(); var gap := now - _last if _last > 0.0 else 0.0; _last = now
 	return gap if on and gap > 5.0 else 0.0
 
+# ---------------------------------------------------------------- what comes later
+## Music, birds, rain and rare Chinese characters are not in the first download. The page puts them here when they have arrived.
+const PARCEL := "/later.pck"
+static var _here := false
+static func get_it(path: String) -> Resource: return load(path) if ResourceLoader.exists(path) else null
+## True once, when the parcel has come.
+static func arrived() -> bool:
+	if _here or not OS.has_feature("web") or not FileAccess.file_exists(PARCEL): return false
+	_here = true; return ProjectSettings.load_resource_pack(PARCEL, false)
+
 # ---------------------------------------------------------------- colours
 ## The simple graphics of a browser take the colours in a shader as they look on a screen, not as amounts of light.
 ## The game mixes light, so there every colour is turned into light when it is read, and back when it is handed over.

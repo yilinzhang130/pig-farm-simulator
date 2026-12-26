@@ -7,7 +7,7 @@ class Page(http.server.SimpleHTTPRequestHandler):
     def do_POST(self): said.append(self.rfile.read(int(self.headers['Content-Length'])).decode()); print(said[-1], flush=True); self.send_response(200); self.end_headers()
     def log_message(self, *a): pass
 index = os.path.join(site, 'index.html'); h = open(index, encoding='utf-8').read()
-if '--play=' not in h: open(index, 'w', encoding='utf-8').write(h.replace('const PACKED', "GODOT_CONFIG.args = ['--', '--play=res://scripts/hook.gd'];\nconst PACKED", 1))
+if '--play=' not in h: open(index, 'w', encoding='utf-8').write(h.replace('const FILES', "GODOT_CONFIG.args = ['--', '--play=res://scripts/hook.gd'];\nconst FILES", 1))
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Page, directory=site)); threading.Thread(target=server.serve_forever, daemon=True).start()
 own = tempfile.mkdtemp()
 try:

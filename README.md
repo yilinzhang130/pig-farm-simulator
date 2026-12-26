@@ -3,7 +3,7 @@
 **[中文说明](README.zh-CN.md)** · **[Play in your browser](https://yilinzhang130.github.io/pig-farm-simulator/)** · **[Download](#download)** · **[Trailer](https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4)**
 
 <h2 align="center"><a href="https://yilinzhang130.github.io/pig-farm-simulator/">🐖 Play now in your browser</a></h2>
-<p align="center">Nothing to install. For a computer with Chrome, Edge or Safari. The first visit loads 42 MB.</p>
+<p align="center">Nothing to install. For a computer with Chrome, Edge or Safari. The first visit loads 22 MB.</p>
 
 <p align="center"><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4"><img src="press/trailer-poster.jpg" alt="Ten pigs in front of a farm, with a play button" width="720"></a></p>
 <p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4">▶ Get the trailer: 28 seconds, 6 MB</a></b></p>
@@ -37,7 +37,7 @@ The pictures show the Chinese version. The game opens in your computer's languag
 
 ## Play in your browser
 
-**[Open the game](https://yilinzhang130.github.io/pig-farm-simulator/)**. Your farm is saved in that browser on that computer, so clearing the browser's data deletes it. The program below has finer light and shadows and is smoother on very big farms.
+**[Open the game](https://yilinzhang130.github.io/pig-farm-simulator/)**. Your farm is saved in that browser on that computer, so clearing the browser's data deletes it. Safari may also delete it when you have not opened the game for a week. The program below has finer light and shadows and is smoother on very big farms.
 
 ## Download
 
