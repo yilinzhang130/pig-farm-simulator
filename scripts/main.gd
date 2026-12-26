@@ -137,6 +137,7 @@ func redraw() -> void:
 # ---------------------------------------------------------------- every frame
 func _process(dt: float) -> void:
 	var gone := Web.missed(); if gone > 0.0: _back(gone)
+	if Web.on and Engine.get_frames_drawn() % 60 == 0 and Web.arrived(): sound.more(); music.more(); ui.rare()
 	dt = minf(dt, 0.25); music.live(dt, playing, paused or not sound.on)
 	if playing and news: _tell_news()
 	if playing and not paused and not ui.reading: farm.tick(dt)

@@ -3,6 +3,7 @@ extends Node
 ## The farm is meant to be calm: one pig speaks now and then, squeals are rare, and nothing repeats quickly.
 ## Farm sounds come from where they happen: louder up close, left or right on the screen, and deeper for a bigger pig.
 const D = preload("res://scripts/data.gd")
+const Web = preload("res://scripts/web.gd")
 const MANY := {"grunt": 6, "snort": 2, "nurse": 5, "squeal": 2, "munch": 5, "doze": 4, "pour": 2, "scoop": 4, "hammer": 3, "chop": 3, "build_site": 2}
 const ONE := ["click", "coin", "chime", "build", "lorry", "thunder"]
 const LOOPS := ["birds0", "birds1", "barn", "rain"]
@@ -25,12 +26,14 @@ var _look_t := 0.0
 var _seen := []
 var firm                         # what you see of the company, when you are not at the farm
 func _ready() -> void:
-	for k in ONE + LOOPS: _bank[k] = load("res://assets/sound/%s.res" % k)
+	for k in ONE + LOOPS: _bank[k] = Web.get_it("res://assets/sound/%s.res" % k)
 	for k in MANY: for i in MANY[k]: _bank["%s%d" % [k, i]] = load("res://assets/sound/%s%d.res" % [k, i])
 	if AudioServer.get_bus_effect_count(0) == 0: var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -1.0; AudioServer.add_bus_effect(0, lim)
 	for i in 8: var p := AudioStreamPlayer.new(); add_child(p); _flat.append(p)
 	for i in 14: var p := AudioStreamPlayer3D.new(); p.unit_size = 15.0; p.max_db = 0.0; p.panning_strength = 0.8; p.attenuation_filter_cutoff_hz = 9000.0; p.attenuation_filter_db = -14.0; p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED; add_child(p); _near.append(p)
 	for k in LOOPS: var p := AudioStreamPlayer.new(); p.stream = _bank[k]; p.volume_db = -80.0; add_child(p); _loop[k] = p
+## On the web the background sounds come a little later.
+func more() -> void: for k in LOOPS: if _bank[k] == null: _bank[k] = Web.get_it("res://assets/sound/%s.res" % k); _loop[k].stream = _bank[k]
 ## One of the recordings of a sound, never the same one twice in a row.
 func _pick(what: String) -> String:
 	if not MANY.has(what): return what
@@ -74,7 +77,7 @@ func live(f, dt: float, focus: Vector3, far: float, wet: float, stopped: bool) -
 	_want.barn = 0.42 * close * clampf((_seen.size() - 5) / 25.0, 0.0, 1.0)
 	for k in _loop:
 		var p: AudioStreamPlayer = _loop[k]; var v := lerpf(db_to_linear(p.volume_db), 0.0 if quiet_ else _want[k], minf(1.0, dt * 1.2)); p.volume_db = linear_to_db(maxf(v, 0.0001))
-		if v > 0.004 and not p.playing: p.play(randf() * 30.0)
+		if v > 0.004 and not p.playing and p.stream: p.play(randf() * 30.0)
 		elif v < 0.002 and p.playing: p.stop()
 	if quiet_ or firm.place != "farm": return
 	_pig_t -= dt

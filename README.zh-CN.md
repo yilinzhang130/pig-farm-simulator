@@ -3,7 +3,7 @@
 **[English](README.md)** · **[打开网页就能玩](https://yilinzhang130.github.io/pig-farm-simulator/)** · **[下载](#下载)** · **[宣传片](https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4)**
 
 <h2 align="center"><a href="https://yilinzhang130.github.io/pig-farm-simulator/">🐖 打开网页就能玩</a></h2>
-<p align="center">不用安装。请用电脑上的 Chrome、Edge 或 Safari 打开，第一次要加载 42 MB。</p>
+<p align="center">不用安装。请用电脑上的 Chrome、Edge 或 Safari 打开，第一次要加载 22 MB。</p>
 
 <p align="center"><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4"><img src="press/trailer-poster.jpg" alt="十头猪站在猪场前，中间有播放按钮" width="720"></a></p>
 <p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4">▶ 下载宣传片（28秒，6 MB）</a></b></p>
@@ -35,7 +35,7 @@
 
 ## 网页版
 
-**[打开游戏](https://yilinzhang130.github.io/pig-farm-simulator/)**。猪场保存在这台电脑的这个浏览器里，清除浏览器数据会把它一起删掉。下面的下载版光影更细，养很多猪时也更流畅。
+**[打开游戏](https://yilinzhang130.github.io/pig-farm-simulator/)**。猪场保存在这台电脑的这个浏览器里，清除浏览器数据会把它一起删掉。用 Safari 的话，一周没打开游戏，进度也可能被自动清掉。下面的下载版光影更细，养很多猪时也更流畅。
 
 ## 下载
 

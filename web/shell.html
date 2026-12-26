@@ -48,19 +48,19 @@ $GODOT_HEAD_INCLUDE
 <script src="$GODOT_URL"></script>
 <script>
 const GODOT_CONFIG = $GODOT_CONFIG;
-const PACKED = /*PACKED*/{}/*PACKED*/;      // size of every packed file, filled in by web/build.sh
+const FILES = /*FILES*/{}/*FILES*/;      // size and mark of every packed file, filled in by web/build.sh
 const HOME = 'https://github.com/yilinzhang130/pig-farm-simulator';
 const zh = (navigator.language || 'zh').toLowerCase().startsWith('zh');
 const $ = (id) => document.getElementById(id);
 const T = zh ? {
 	name: '养猪场模拟器', lead: '从一栋猪舍养到六层楼。免费，没有广告，打开就玩。',
-	load: (a, b) => `正在加载 ${a} / ${b} MB`, wait: '正在搭猪圈……',
+	load: (a, b, m) => `正在加载 ${a} / ${b} MB` + (m === null ? '' : m < 1 ? '，不到1分钟' : `，大约还要${m}分钟`), wait: '正在搭猪圈……',
 	note: `第一次要多等一会儿，以后会快很多。进度存在这个浏览器里，清除浏览器数据会一起删掉。想要更好的画面，可以<a href="${HOME}/blob/main/README.zh-CN.md#下载">下载电脑版</a>。<a href="LICENSES.txt">许可证</a>`,
 	phone: '这款游戏是给电脑做的，用鼠标玩。手机上可能很慢，按钮也很小。', go: '还是试试',
 	broken: '这个浏览器打不开游戏。请换成新版的 Chrome、Edge 或 Safari，或者下载电脑版。', failed: '加载没有完成。请检查网络，再刷新页面。',
 } : {
 	name: 'Pig Farm Simulator', lead: 'From one pig house to six-storey buildings. Free, no adverts, nothing to install.',
-	load: (a, b) => `Loading ${a} of ${b} MB`, wait: 'Building the pens…',
+	load: (a, b, m) => `Loading ${a} of ${b} MB` + (m === null ? '' : m < 1 ? ', less than a minute' : `, about ${m} min left`), wait: 'Building the pens…',
 	note: `The first visit takes a little longer. Your farm is saved in this browser, so clearing browser data deletes it. For better graphics, <a href="${HOME}#download">get the version for your computer</a>. <a href="LICENSES.txt">Licences</a>`,
 	phone: 'This game is made for a computer and a mouse. On a phone it may be slow, and the buttons are small.', go: 'Try it anyway',
 	broken: 'This browser cannot run the game. Please use a recent Chrome, Edge or Safari, or download the version for your computer.', failed: 'Loading did not finish. Please check your connection and refresh the page.',
@@ -70,25 +70,49 @@ $('name').textContent = T.name; $('lead').textContent = T.lead; $('note').innerH
 function tell(text) { $('say').textContent = text; }
 function show(part) { const p = Math.round(part * 100); $('fill').style.width = p + '%'; $('bar').setAttribute('aria-valuenow', p); }
 
-// The big files are sent packed and unpacked here, which makes the first visit much shorter.
-const plain = window.fetch.bind(window); const total = Object.values(PACKED).reduce((a, b) => a + b, 0); const got = {};
-function count(name, body) {
-	return body.pipeThrough(new TransformStream({ transform(piece, out) {
-		got[name] = (got[name] || 0) + piece.byteLength; const sum = Object.values(got).reduce((a, b) => a + b, 0); const mb = (n) => (n / 1048576).toFixed(0);
-		show(sum / total); tell(sum >= total ? T.wait : T.load(mb(sum), mb(total))); out.enqueue(piece);
-	} }));
+// The big files are sent packed and unpacked here. A file that has arrived stays in this browser, so the next visit starts at once.
+const plain = window.fetch.bind(window); const nap = (ms) => new Promise((r) => setTimeout(r, ms)); const mb = (n) => (n / 1048576).toFixed(0);
+const packed = typeof DecompressionStream !== 'undefined'; const total = ['index.wasm', 'index.pck'].reduce((n, f) => n + (FILES[f] ? FILES[f][0] : 0), 0);
+let sum = 0, since = 0, fresh = 0;
+function count(n, stored) {
+	sum += n; if (!stored) { fresh += n; since = since || performance.now(); }
+	const secs = (performance.now() - since) / 1000; const left = since && secs > 4 && fresh > 0 ? (total - sum) / (fresh / secs) : 0;
+	show(sum / total); tell(sum >= total ? T.wait : T.load(mb(sum), mb(total), left > 15 ? Math.round(left / 60) : null));
 }
+/** One whole file. Goes on where it stopped when the connection breaks. */
+async function whole(name, tick) {
+	const [size, mark] = FILES[name]; const url = `${name}.gz?v=${mark}`; let box = null;
+	try { box = await caches.open('pig-farm'); const hit = await box.match(url); const b = hit && await hit.blob(); if (b && b.size === size) { tick(size, true); return b; } } catch (e) { box = null; }      // some private windows keep nothing
+	let parts = [], have = 0, tries = 0;
+	while (have < size) {
+		const quit = new AbortController(); let clock; const wake = () => { clearTimeout(clock); clock = setTimeout(() => quit.abort(), 25000); }; const before = have;
+		try {
+			wake(); const r = await plain(url, { signal: quit.signal, headers: have ? { Range: `bytes=${have}-` } : {} }); if (!r.ok || !r.body) throw new Error(r.status + ' ' + url);
+			if (have && r.status !== 206) { tick(-have); parts = []; have = 0; }
+			for (const from = r.body.getReader(); ;) { const { done, value } = await from.read(); if (done) break; wake(); parts.push(value); have += value.byteLength; tick(value.byteLength); }
+			if (have < size) throw new Error('cut off');
+		} catch (e) { tries = have > before ? 1 : tries + 1; if (tries > 7) throw e; await nap(700 * tries); } finally { clearTimeout(clock); }
+	}
+	if (have !== size) throw new Error('wrong size ' + url);
+	const b = new Blob(parts); if (box) try { for (const k of await box.keys()) if (k.url.includes('/' + name + '.gz')) await box.delete(k); await box.put(url, new Response(b)); } catch (e) { /* no room: it still plays */ }
+	return b;
+}
+const open = (b) => b.stream().pipeThrough(new DecompressionStream('gzip'));
 window.fetch = async function (what, how) {
-	const name = String(what.url || what).split('?')[0].split('/').pop();
-	if (!PACKED[name] || typeof DecompressionStream === 'undefined') return plain(what, how);
-	const r = await plain(name + '.gz?v=' + PACKED[name], how); if (!r.ok || !r.body) return plain(what, how);
-	return new Response(count(name, r.body).pipeThrough(new DecompressionStream('gzip')), { status: 200, headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+	const name = String(what.url || what).split('?')[0].split('/').pop(); if (!FILES[name] || !packed) return plain(what, how);
+	return new Response(open(await whole(name, count)), { status: 200, headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
 };
+/** Music, birds and rare letters come while somebody already plays. The game looks for this file. */
+async function later(engine) {
+	if (!FILES['later.pck']) return;
+	try { engine.copyToFS('/later.pck', await (packed ? new Response(open(await whole('later.pck', () => {}))) : await plain('later.pck')).arrayBuffer()); } catch (e) { console.warn('The music did not arrive.', e); }
+}
 
 function stop(text, err) { if (err) console.error(err); $('bar').hidden = true; $('go').hidden = true; tell(text); }
 function begin() {
-	$('go').hidden = true; $('bar').hidden = false; tell(T.load(0, total ? (total / 1048576).toFixed(0) : 60));
-	new Engine(GODOT_CONFIG).startGame({}).then(() => { $('cover').classList.add('gone'); setTimeout(() => $('cover').remove(), 600); $('canvas').focus(); }, (e) => stop(T.failed, e));
+	$('go').hidden = true; $('bar').hidden = false; tell(T.load(0, total ? mb(total) : 60, null)); const engine = new Engine(GODOT_CONFIG);
+	engine.startGame({}).then(() => { later(engine); if (navigator.storage && navigator.storage.persist && !navigator.userAgent.includes('Firefox')) navigator.storage.persist().catch(() => {});      // asks the browser to keep the farm; Firefox would ask the player
+		 $('cover').classList.add('gone'); setTimeout(() => $('cover').remove(), 600); $('canvas').focus(); }, (e) => stop(T.failed, e));
 }
 if (Engine.getMissingFeatures({ threads: false }).length) stop(T.broken);
 else if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { $('bar').hidden = true; tell(T.phone); $('go').textContent = T.go; $('go').hidden = false; $('go').onclick = begin; }

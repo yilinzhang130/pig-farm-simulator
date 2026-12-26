@@ -50,12 +50,17 @@ var _bar: Control
 var bold: Font
 var body: Font
 
+static var _sheet: FontFile
+static func _letters(file: String) -> FontFile:
+	var w := FontFile.new(); w.data = FileAccess.get_file_as_bytes("res://assets/font/%s.ttf" % file); w.antialiasing = TextServer.FONT_ANTIALIASING_GRAY; w.generate_mipmaps = true; return w
+## Rare Chinese characters, which somebody may use in a name, come a little later.
+static func rare() -> void: if _sheet and _sheet.fallbacks.is_empty() and FileAccess.file_exists("res://assets/font/sc500all.ttf"): _sheet.fallbacks = [_letters("sc500all")]
 ## Letters come from the computer's own fonts, Chinese ones too. A browser cannot lend its fonts to a game, so the web version brings its own.
 static func _font(weight: int) -> Font:
 	if Web.on:
-		var w := FontFile.new(); w.data = FileAccess.get_file_as_bytes("res://assets/font/sc%d.ttf" % weight); w.antialiasing = TextServer.FONT_ANTIALIASING_GRAY; w.generate_mipmaps = true
-		if weight == 700: w.fallbacks = [_font(500)]      # the bold one holds only the common characters
-		return w
+		if not _sheet: _sheet = _letters("sc500"); rare()
+		if weight != 700: return _sheet
+		var thick := FontVariation.new(); thick.base_font = _sheet; thick.variation_embolden = 0.75; var w := _letters("sc700"); w.fallbacks = [thick]; return w
 	var f := SystemFont.new(); f.font_names = PackedStringArray(["Avenir Next", "Segoe UI", "Noto Sans"]); f.font_weight = weight
 	var zh := SystemFont.new(); zh.font_names = PackedStringArray(["Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Heiti SC"]); zh.font_weight = weight
 	var v := FontVariation.new(); v.base_font = zh; v.variation_embolden = 0.75 if weight == 700 else 0.0; f.fallbacks = [v]; return f
