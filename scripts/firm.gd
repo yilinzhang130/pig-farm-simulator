@@ -56,15 +56,14 @@ func group_to(si, f: Dictionary) -> float: return float(plan_of(si, f).to)
 func group_most(_si, _f: Dictionary) -> float: return D.GROUP_MOST
 func group_room(si, f: Dictionary) -> float: return D.GROUP[plan_of(si, f).room].n
 func group_risk(si, f: Dictionary) -> float: return D.GROUP[plan_of(si, f).room].risk
-func group_pace(si, f: Dictionary) -> float:
-	var p := plan_of(si, f); return D.GROUP[p.feed].pace * D.GROUP[p.room].pace * (si.slow.k if si.get("slow", {}) else 1.0)
+func group_plan_pace(si, f: Dictionary) -> float: var p := plan_of(si, f); return D.GROUP[p.feed].pace * D.GROUP[p.room].pace       # also while you are away
+func group_pace(si, f: Dictionary) -> float: return group_plan_pace(si, f) * (si.slow.k if si.get("slow", {}) else 1.0)
 func group_goes(_si, f: Dictionary) -> bool: return not f.get("hold", false)
-static func _late(kg: float) -> float: return D.FAT.late if kg > D.FAT.from else 1.0
 ## Feed is counted while they eat it, so another feed or another price halfway changes only what comes after.
 func _feed_price() -> float: return s.co.feed.k if s.co.get("feed", {}) else 1.0
 func _group_ate(si, f: Dictionary, gain: float, _d: float) -> void:
 	var p := plan_of(si, f); if not f.has("eat"): f.eat = maxf(0.0, f.kg - gain - D.CO.from); f.fine = 0.0
-	f.eat += gain * D.GROUP[p.feed].cost * _late(f.kg) * _feed_price(); if p.feed == "fine": f.fine += gain
+	var late: float = clampf(f.kg - D.FAT.from, 0.0, gain); f.eat += (gain - late + late * D.FAT.late) * D.GROUP[p.feed].cost * _feed_price(); if p.feed == "fine": f.fine += gain
 func group_feed(_si, f: Dictionary) -> float: return f.get("eat", f.kg - D.CO.from) / (D.CO.to - D.CO.from)
 ## People cure their own meat in the south-west, and most of them before the Spring Festival.
 func fat_like(reg: String) -> float: var d := yday(); return D.FAT_LIKE.get(reg, 0.2) * (1.6 if d > 240.0 and d < 335.0 else 1.0)
@@ -218,7 +217,7 @@ func order_fits(o: Dictionary, si, f: Dictionary) -> bool:
 func order_when(o: Dictionary, si, u, f: Dictionary) -> Dictionary:
 	if f.use != "fat" or si.lock or f.known or not order_from(o, si) or o.k == "home" and not co_breed(si.breed).get("local", false): return {}
 	var to := float(order_to(o)); var L: float = D.CO.to - D.CO.from; var g := grow_secs(si, u.kind); var p := plan_of(si, f); var pace: float = D.GROUP[p.feed].pace * D.GROUP[p.room].pace; var hi: float = D.ORDERS[o.k].hi
-	if f.st == "grow" and f.kg < hi - 1.0 and (o.k != "wide" or p.room == "wide") and (o.k != "fine" or f.get("fine", 0.0) + maxf(0.0, to - f.kg) >= (to - D.CO.from) * 0.5): return {"now": true, "secs": maxf(0.0, to - f.kg) / L * g / (0.92 if o.k == "fine" else pace) + D.CO.ship, "n": f.n}
+	if f.st == "grow" and f.kg < hi - 1.0 and (o.k != "wide" or p.room == "wide") and (o.k != "fine" or f.get("fine", 0.0) + maxf(0.0, to - f.kg) >= (maxf(to, f.kg) - D.CO.from) * 0.5): return {"now": true, "secs": maxf(0.0, to - f.kg) / L * g / (0.92 if o.k == "fine" else pace) + D.CO.ship, "n": f.n}
 	var rest: float = {"wash": D.CO.wash - f.t, "ship": D.CO.ship - f.t + D.CO.wash, "fill": 0.0, "grow": maxf(0.0, group_to(si, f) - f.kg) / L * g / pace + D.CO.ship + D.CO.wash}[f.st]
 	if f.st == "fill" and o.k == "wide" and p.room != "wide" and f.t > D.CO.fill * 0.8: return {}
 	return {"now": f.st == "fill", "secs": maxf(0.0, rest) + D.CO.fill + (to - D.CO.from) / L * g / ({"fine": 0.92, "wide": 1.05}.get(o.k, 1.0)) + D.CO.ship, "n": D.CO_FLOOR * (0.82 if o.k == "wide" else 0.965)}

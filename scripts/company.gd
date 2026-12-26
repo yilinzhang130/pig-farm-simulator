@@ -136,6 +136,7 @@ func group_to(_si, _f: Dictionary) -> float: return D.CO.to
 func group_most(_si, _f: Dictionary) -> float: return D.CO.to + 20.0
 func group_room(_si, _f: Dictionary) -> float: return 1.0
 func group_pace(_si, _f: Dictionary) -> float: return 1.0
+func group_plan_pace(_si, _f: Dictionary) -> float: return 1.0
 func group_risk(_si, _f: Dictionary) -> float: return 1.0
 func group_worth(_si, _f: Dictionary) -> float: return 1.0
 func group_feed(_si, _f: Dictionary) -> float: return 1.0
@@ -611,7 +612,7 @@ func catch_up(seconds: float) -> Dictionary:
 						if left > 0.0: f.st = "fill"; f.t = 0.0; f.n = 0.0; f.kg = D.CO.from; f.erase("sick"); _group_new(si, u, f)
 						else: f.t += seconds
 					if f.st == "fill" and left > 0.0: f.n = D.CO_FLOOR * group_room(si, f); f.st = "grow"; f.t = 0.0; left -= D.CO.fill; _group_in(si, u, f)
-					if f.st == "grow" and left > 0.0: var had: float = f.kg; f.kg = maxf(had, minf(group_to(si, f), had + (D.CO.to - D.CO.from) / grow_secs(si, u.kind) * left)); _group_ate(si, f, f.kg - had, 0.0)
+					if f.st == "grow" and left > 0.0: var had: float = f.kg; f.kg = maxf(had, minf(group_to(si, f), had + (D.CO.to - D.CO.from) / grow_secs(si, u.kind) * group_plan_pace(si, f) * left)); _group_ate(si, f, f.kg - had, 0.0)
 					if f.kg >= group_to(si, f): ready_ += 1
 			si.seen = maxf(si.seen, s.t - 200.0)
 	var was: float = s.t; var out := super(seconds)

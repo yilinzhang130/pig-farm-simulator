@@ -924,6 +924,13 @@ func t_kept() -> void:
 	# Dearer or cheaper feed counts while they eat it
 	f = big(5, 2, 60.0); si = f.s.co.sites[0]; a = f.s.co.sites[0].units[0].floors[0]; co_run(f, 5.0); var ate: float = f.group_feed(si, a); f.s.co.feed = {"k": 0.5, "left": 600.0}; ok(f.group_feed(si, a) == ate, "cheaper feed does not change what they ate before"); var kg: float = a.kg; co_run(f, 20.0)
 	ok(absf((f.group_feed(si, a) - ate) * (D.CO.to - D.CO.from) / (a.kg - kg) - 0.5) < 0.02, "only what they eat now"); ate = f.group_feed(si, a); f.s.co.feed = {}; ok(f.group_feed(si, a) == ate, "and it stays that way when it is over")
+	# While you are away a group eats and grows as its plan says
+	f = big(5, 3, 40.0); si = f.s.co.sites[0]; u = si.units[0]; for i in 3: f.set_group(si.id, u.id, i, "feed", ["norm", "rich", "fine"][i]); f.set_group(si.id, u.id, i, "to", 130)
+	var twin = Farm.new(); twin.unpack(f.pack()); var v: Dictionary = twin.s.co.sites[0].units[0]; var before: float = u.floors[0].eat; f.catch_up(120.0); co_run(twin, 120.0)
+	for i in 3: ok(absf((u.floors[i].kg - 40.0) / (v.floors[i].kg - 40.0) - 1.0) < 0.05, "away or not: %.0f and %.0f kg" % [u.floors[i].kg, v.floors[i].kg])
+	f.catch_up(36000.0); var full: float = 80.0 + 10.0 * D.FAT.late; ok(u.floors[0].kg == 130.0 and absf(u.floors[0].eat - before - full) < 0.5, "only the kilos above 120 cost more feed (%.1f for %.1f)" % [u.floors[0].eat - before, full])
+	# A heavy group needs enough of the slow feed for its own weight
+	a = u.floors[0]; a.st = "grow"; a.kg = 120.0; a.fine = 43.0; o = o.merged({"id": 8, "k": "fine", "reg": si.reg, "n": 900, "got": 0.0}, true); ok(not f.order_when(o, si, u, a).get("now", false) and not f.order_fits(o, si, a), "43 kg of slow feed is not enough at 120 kg"); a.fine = 46.0; ok(f.order_when(o, si, u, a).now and f.order_fits(o, si, a), "46 is")
 	# The manager gives everything back, the factory too
 	f = big(); var p: Dictionary = f.s.plant; p.own = true; p.open = true; for k in ["cut", "cold", "kitchen", "ham"]: p.halls[k] = 1
 	f.s.auto.plant = false; p.route = "market"; p.use = {"leg": "fresh", "belly": "fresh", "shoulder": "fresh"}; p.ads = "none"; p.rule = "young"; f.s.hyg.rule = "none"; f.hand_over(); f._auto_plant(); f.s.hyg.rule = "every"; ok(p.route == "best" and p.use.leg == "ham", "the manager runs the factory in its own way")
