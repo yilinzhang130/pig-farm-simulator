@@ -4,13 +4,15 @@ on:
   push:
     branches: [main]
     paths: ["scripts/**", "assets/**", "web/**", "main.tscn", "project.godot", "export_presets.cfg", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["scripts/**", "assets/**", "web/**", "main.tscn", "project.godot", "export_presets.cfg", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: web
+  group: web-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -38,6 +40,7 @@ jobs:
   publish:
     name: Put it on the play page
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pages: write
