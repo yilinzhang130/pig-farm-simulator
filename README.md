@@ -85,7 +85,7 @@ Get [Godot 4.8](https://godotengine.org/download), import this folder and press 
 | `scripts` | The game. Rules and graphics are kept apart, so the farm can run without a screen |
 | `assets` | Baked models, textures, sounds and music |
 | `tools` | The scripts that made the assets |
-| `tests` | 131 groups of rule tests, a robot that plays with real clicks, and the picture taker |
+| `tests` | 132 groups of rule tests, a robot that plays with real clicks, and the picture taker |
 | `press` | Pictures you may use to write about the game |
 
 Run every rule test with `tests/all.sh <path to Godot>`.

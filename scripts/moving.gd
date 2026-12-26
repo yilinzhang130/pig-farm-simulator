@@ -18,14 +18,17 @@ func refit_cost(r, q: Rect2i, side: int) -> int:
 	if not q.encloses(old) and not old.encloses(q): n += move_cost(r)
 	return int(n + more * tile_price(r) * (1.0 if more > 0 else D.MOVE.back))
 ## What lives here now, and how much would fit in another size.
-func _needs_room(r) -> int: return s.pigs.filter(func(p): return p.room == r.id and (p.kind == "sow" if r.kind == "farrow" else not p.mum)).size()
+func _at_home(r) -> Array: return s.pigs.filter(func(p): return (p.room == r.id or p.back == r.id) and (p.kind == "sow" if r.kind == "farrow" else not p.mum))       # those away for an operation come back
+func _needs_room(r) -> float: return _at_home(r).reduce(func(n, p): return n + (place(p) if r.kind in D.GROWERS else 0.0 if p.kind == "pig" and r.kind in D.MUMS else 1.0), 0.0)
 func _fits(r, q: Rect2i) -> int: var t: Dictionary = r.duplicate(); t.merge({"x": q.position.x, "y": q.position.y, "w": q.size.x, "h": q.size.y}, true); return capacity(t)
 func why_not_refit(id: int, q: Rect2i, side: int) -> String:
 	var r = room(id); if r == null: return T("Already gone")
 	var old := rect(r); if q == old and side == r.side: return T("It stands here now")
 	if s.pigs.any(func(p): return p.table and Rect2(old).has_point(Vector2(p.x, p.y))): return T("Not during an operation")
+	if q.size != old.size and r.kind in D.PENS + D.BARN.keys() + ["quarantine"]:       # birth places depend on the shape too, not only on the size
+		var need := _needs_room(r); var fit := _fits(r, q)
+		if need > fit + 0.001 and fit < capacity(r): var n := _at_home(r).size(); return T("Too small: %d live here, and it would hold %d") % [n, int(fit * n / need)]
 	if q.get_area() < old.get_area():
-		var n := _needs_room(r); var fit := _fits(r, q); if r.kind in D.PENS + D.BARN.keys() + ["quarantine"] and n > fit: return T("Too small: %d live here, and it would hold %d") % [n, fit]
 		if r.kind == "feed": var w: int = r.w; var h: int = r.h; r.w = q.size.x; r.h = q.size.y; var most := store_max(); r.w = w; r.h = h; if s.sacks > most: return T("Too small for the feed that is in it")
 	var at: int = s.rooms.find(r); s.rooms.remove_at(at); var why := why_not_here(r.kind, q, side, refit_cost(r, q, side)); s.rooms.insert(at, r); return why
 ## The gate stays where it is if it can, and otherwise goes to a side that is free.

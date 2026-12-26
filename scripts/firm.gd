@@ -22,6 +22,8 @@ func hand_over() -> String:
 	var h: Dictionary = s.co.home; var top = null; for w in s.staff: if not w.you and not w.has("vet") and (top == null or w.feed + w.clean + w.care > top.feed + top.clean + top.care): top = w
 	h.boss = top.name if top else D.CHIEFS.filter(func(n): return not s.co.sites.any(func(si): return si.mgr.get("name", "") == n))[0]
 	h.keep = s.auto.duplicate(); h.rules = {"shots": s.shots.duplicate(), "rest": s.epi.rest, "vet": {}, "food": {"recipe": s.food.recipe.duplicate(), "grain": s.food.grain, "local": s.food.local}}; for k in ["iron", "pain", "cure", "heat", "start"]: h.rules.vet[k] = s.vet[k]
+	h.rules.showers = s.hyg.rule; h.rules.plant = {}; if s.plant.open: for k in ["route", "use", "ads", "rule", "pace", "toll"]: h.rules.plant[k] = s.plant[k]
+	h.rules.plant = h.rules.plant.duplicate(true)
 	h.on = true; h.asked = true; _home_keys(); s.ring.now = {}
 	# The company has its own goals. What it has already done counts.
 	var first: int = goals().size() - D.CO_GOALS.size(); s.grade = maxi(s.grade, first); var gift := 0; var met := []
@@ -38,6 +40,8 @@ func take_back() -> String:
 	var h: Dictionary = s.co.home; if not h.on: return T("You already run it yourself")
 	h.on = false; for k in h.keep: if not k in ["company", "rivals", "calls"]: s.auto[k] = h.keep[k]
 	if h.get("rules", {}): s.shots = h.rules.shots.duplicate(); s.epi.rest = h.rules.rest; s.vet.merge(h.rules.vet, true); s.food.merge(h.rules.food.duplicate(true), true); _fresh()      # and the vaccine plan and recipes are yours again
+	if h.get("rules", {}).has("plant"):
+		s.plant.merge(h.rules.plant.duplicate(true), true); if h.rules.showers != s.hyg.rule: set_showers(h.rules.showers)
 	h.keep = {}; h.rules = {}; s.ring.now = {}; _say("home", {"on": false, "name": h.boss}); return ""
 ## What the old farm made in the last minutes, for each minute.
 func home_profit() -> float:
@@ -98,7 +102,13 @@ func set_group(sid: int, uid: int, i: int, key: String, v) -> String:
 	var why := why_not_plan(sid, uid, i, key, v); if why: return why
 	var si = site(sid); var f: Dictionary = unit(si, uid).floors[i]; f.plan = plan_of(si, f).duplicate(); f.plan[key] = v; f.hold = false; f.mine = true; f.fresh = f.st == "wash"; return ""
 ## The usual way on a site, or everywhere. Groups with a plan of their own keep it until they are sold.
-func set_site_plan(sid: int, p: Dictionary) -> void: for si in s.co.sites: if sid == 0 or si.id == sid: si.plan = p.duplicate()
+func set_site_plan(sid: int, p: Dictionary) -> void:
+	for si in s.co.sites:
+		if sid != 0 and si.id != sid: continue
+		for u in si.units: for f in u.floors: if f.st in ["grow", "ship"] and not f.get("plan", {}): f.plan = plan_of(si, f).duplicate()       # who lives here now goes on as before
+		si.plan = p.duplicate()
+## A group that you chose something for, or that you keep. Autopilot leaves it alone.
+func _yours(f: Dictionary) -> bool: return f.get("hold", false) or f.get("mine", false) and (f.st in ["fill", "grow"] or f.get("fresh", false))
 func why_not_sell_group(sid: int, uid: int, i: int) -> String:
 	var si = site(sid); var u = unit(si, uid) if si else null; if u == null or i >= u.floors.size(): return T("There is no such floor")
 	var f: Dictionary = u.floors[i]; if f.use == "mums" or f.st != "grow": return T("No group to sell here right now")
@@ -115,8 +125,9 @@ func _group_new(si, u, f: Dictionary) -> void:
 	var chosen: bool = f.get("fresh", false)       # you chose while the floor was being washed
 	for k in ["eat", "fine", "small", "even", "hold", "for", "bonus", "fresh"] + ([] if chosen else ["plan", "mine"]): f.erase(k)
 	var o = my_order(f.get("then", 0)); f.erase("then")
+	if chosen: return
 	if o: _aim(o, si, f)
-	elif s.auto.company and not chosen: f.plan = best_plan(si, u, f)
+	elif s.auto.company: f.plan = best_plan(si, u, f)
 ## The group is complete. A few always stay behind the others, and somebody has to find them.
 func _group_in(_si, _u, f: Dictionary) -> void:
 	f.small = []; f.even = 0.0; if f.use == "mums": f.birth = cr.randf_range(8.0, 40.0); return
@@ -154,7 +165,7 @@ func help_find(sid: int, uid: int, i: int, kind: String, k: int, key: String) ->
 		"small:pen": f.small.erase(k); f.even += D.EVEN.you; words = T("Off to the quiet pen. The group is %d%% even now") % roundi(evenness(f) * 100.0)
 		"small:out": f.small.erase(k); f.even += D.EVEN.you * 0.4; f.n -= 1.0; _co_in(D.FLOOR_HELP.roast); words = T("Sold. Small, but somebody's favourite")
 		"cough:pen": if cr.randf() < 0.8: f.ill = {}; words = T("The coughing stops. You caught it early")
-		"cough:all": f.ill.seen = true; _treat(f); f.ill.cure = D.CO_SICK.cured; words = T("The whole floor is treated")
+		"cough:all": f.ill.seen = true; f.ill.cure = D.CO_SICK.cured; words = T("The whole floor is treated")
 		"cough:wait": f.ill.tried = true; words = T("You wait. The pig coughs again, and looks at you")
 		"birth:you": f.small.erase(k); _co_in(D.LITTER * D.CO.own); si.mood = minf(1.0, si.mood + 0.02); words = T("%d piglets, all of them drinking") % D.LITTER
 		"birth:teach": f.small.erase(k); _co_in((D.LITTER - 2) * D.CO.own); si.skill = minf(1.0, si.skill + 0.015); words = T("%d piglets, and one very proud beginner") % (D.LITTER - 2)
@@ -164,9 +175,9 @@ func _tick_floor(si, u, f: Dictionary, d: float) -> void:
 	super(si, u, f, d)
 	if f.st == "mums":
 		f.birth = f.get("birth", 20.0) - d
-		if f.birth <= 0.0: f.birth = cr.randf_range(35.0, 80.0); if not f.has("small"): f.small = []
-		if f.birth > 34.0 and f.get("small", []).size() < 3 and f.t > 1.0 and not f.get("due", false): var k := cr.randi() % 18; if not k in f.small: f.small.append(k)
-		f.due = f.birth > 34.0 and f.birth < 80.1 and f.small.size() > 0
+		if f.birth <= 0.0:
+			f.birth = cr.randf_range(35.0, 80.0); if not f.has("small"): f.small = []
+			var k := cr.randi() % 18; if f.small.size() < 3 and not k in f.small: f.small.append(k)
 	elif f.st == "grow":
 		if f.kg > 95.0 and f.get("small", []): f.even += f.small.size() * D.EVEN.team * si.skill; f.small = []         # your team finds them in the end, when it is late
 		if f.get("hold", false) and f.kg >= D.GROUP_MOST - 1.0: f.hold = false; _say("co_full", {"site": si.id, "unit": u.id, "where": T("%s: %s") % [site_name(si), floor_name(si, u, u.floors.find(f))]})
@@ -209,12 +220,13 @@ func order_when(o: Dictionary, si, u, f: Dictionary) -> Dictionary:
 	if f.st == "fill" and o.k == "wide" and p.room != "wide" and f.t > D.CO.fill * 0.8: return {}
 	return {"now": f.st == "fill", "secs": maxf(0.0, rest) + D.CO.fill + (to - D.CO.from) / L * g / ({"fine": 0.92, "wide": 1.05}.get(o.k, 1.0)) + D.CO.ship, "n": D.CO_FLOOR * (0.82 if o.k == "wide" else 0.965)}
 ## The groups that would fill an order soonest: {"list": [{"si", "u", "i", "f", "secs", "n", "now"}], "n", "secs", "ok"}.
-func order_groups(o: Dictionary) -> Dictionary:
+## With `shy`, only groups that you did not choose anything for.
+func order_groups(o: Dictionary, shy := false) -> Dictionary:
 	var all := []
 	for si in s.co.sites:
 		for u in si.units:
 			for i in u.floors.size():
-				var f: Dictionary = u.floors[i]; var busy: int = f.get("for", 0); if busy and busy != o.id or f.get("then", 0) and f.then != o.id: continue
+				var f: Dictionary = u.floors[i]; var busy: int = f.get("for", 0); if busy and busy != o.id or f.get("then", 0) and f.then != o.id or shy and _yours(f): continue
 				var w := order_when(o, si, u, f); if w: w.merge({"si": si, "u": u, "i": i, "f": f}); all.append(w)
 	all.sort_custom(func(a, b): return a.secs < b.secs); var need: float = o.n - o.got; var out := {"list": [], "n": 0.0, "secs": 0.0, "ok": false}
 	for w in all: if out.n < need: out.list.append(w); out.n += w.n; out.secs = maxf(out.secs, w.secs)
@@ -247,11 +259,11 @@ func _aim(o: Dictionary, si, f: Dictionary) -> void:
 func why_not_order(id: int) -> String:
 	if open_order(id) == null: return T("Somebody else took it")
 	return T("%d orders at a time are enough") % D.ORDER.mine if s.co.orders.mine.size() >= D.ORDER.mine else ""
-func take_order(id: int) -> String:
+func take_order(id: int, shy := false) -> String:
 	var why := why_not_order(id); if why: return why
 	var c: Dictionary = s.co.orders; var o = open_order(id); c.open.erase(o); c.mine.append(o)
-	for w in order_groups(o).list: if w.now: _aim(o, w.si, w.f)
-	for w in order_groups(o).list: if not w.now: w.f.then = o.id
+	for w in order_groups(o, shy).list: if w.now: _aim(o, w.si, w.f)
+	for w in order_groups(o, shy).list: if not w.now: w.f.then = o.id
 	_say("co_order_take", {"name": order_name(o)}); return ""
 func no_order(id: int) -> void: var o = open_order(id); if o: s.co.orders.open.erase(o)
 ## Pigs that a supermarket contract took already do not count twice.
@@ -267,7 +279,8 @@ func _order_extra(si, _u, f: Dictionary, n: float, brings: float) -> float:
 		if o.got >= o.n * 0.96: _order_over(o)
 	return out
 func _order_over(o: Dictionary) -> void:
-	var c: Dictionary = s.co.orders; c.mine.erase(o); for si in s.co.sites: for u in si.units: for f in u.floors: if f.get("for", 0) == o.id: f.erase("for")
+	var c: Dictionary = s.co.orders; c.mine.erase(o)
+	for si in s.co.sites: for u in si.units: for f in u.floors: for k in ["for", "then"]: if f.get(k, 0) == o.id: f.erase(k)
 	c.n.plus += o.paid
 	if o.got >= o.n * 0.95: c.n.done += 1; _rep(1.5); _say("co_order_done", {"name": order_name(o), "n": int(o.got), "paid": o.paid}); return
 	var fine: float = (o.n - o.got) * D.ORDER.fine; _co_out(fine); c.n.missed += 1; _rep(-2.0); _say("co_order_late", {"name": order_name(o), "n": int(o.n - o.got), "fine": fine})
@@ -424,7 +437,7 @@ func do_move(m: Dictionary) -> String:
 	return super(m)
 func _auto_company() -> void:
 	super(); if not s.co.own: return
-	for o in s.co.orders.open.duplicate(): if o.stay < D.ORDER.stay - 25.0 and s.co.orders.mine.size() < D.ORDER.mine and order_groups(o).ok: take_order(o.id); break
+	for o in s.co.orders.open.duplicate(): if o.stay < D.ORDER.stay - 25.0 and s.co.orders.mine.size() < D.ORDER.mine and order_groups(o, true).ok: take_order(o.id, true); break
 func _auto_odd(si) -> void: if si.get("fixing", {}).is_empty() and s.t - si.get("shown", 0.0) > 30.0: teach_odd(si.id, si.found[0])
 func visit(sid: int) -> Array:
 	var new: Array = super(sid); if new: site(sid).shown = s.t

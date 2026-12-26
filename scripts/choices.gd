@@ -62,6 +62,8 @@ func _tick_ring(dt: float) -> void:
 			d.merge({"k": k, "id": _id(), "left": D.RING.left}); g.now = d; g.n += 1; g.past.append(k); if g.past.size() > 7: g.past.pop_front()
 			_say("ring", {"id": d.id, "k": k}); return
 		g.next = 20.0
+## You do not pick up. They hang up, and nothing else happens.
+func let_ring() -> void: s.ring.now = {}; s.ring.next = _gap_next()
 func _callers() -> Array: return D.RINGS.keys()
 func _ring_quiet() -> bool: return true if herd() < 4 or s.care.ask or s.vet.dealer else false
 func ring_who(c: Dictionary) -> String: return D.RINGS[c.k].who

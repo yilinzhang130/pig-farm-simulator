@@ -438,7 +438,7 @@ func visit(sid: int) -> Array:
 func fix_odd(sid: int) -> String:
 	var si = site(sid); if si.found.is_empty(): return T("Everything is in order")
 	var cost: int = si.found.size() * D.ODD_COST; if s.money < cost: return T("Not enough money")
-	_co_out(cost); si.odd = si.odd.filter(func(i): return not i in si.found); si.found = []; return ""
+	_co_out(cost); si.odd = si.odd.filter(func(i): return not i in si.found); si.found = []; si.fixing = {}; return ""       # nobody has to learn it any more
 
 # ---------------------------------------------------------------- money: the bank, selling ahead, the stock exchange
 func assets() -> float:

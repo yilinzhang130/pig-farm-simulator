@@ -352,7 +352,7 @@ func why_not_here(kind: String, q: Rect2i, side: int, cost: float) -> String:
 		if q.has_point(Vector2i(r.door[0], r.door[1]) + SIDES[r.side]): return T("This would block the gate of the %s") % D.ROOMS[r.kind].name.to_lower()
 	var out: Vector2i = door_of(q, side) + SIDES[side]
 	if not on_ground(out) or room_at(out) != null: return T("The gate is blocked. Turn the room")
-	if s.money < cost: return T("Not enough money")
+	if cost > 0.0 and s.money < cost: return T("Not enough money")
 	var trial := {"id": -1, "kind": kind, "x": q.position.x, "y": q.position.y, "w": q.size.x, "h": q.size.y, "side": side, "door": [door_of(q, side).x, door_of(q, side).y], "items": []}
 	var seen := _reach(_ground(trial))
 	for r in s.rooms + [trial]: if not seen.has(Vector2i(r.door[0], r.door[1])): return T("Nobody could walk to every gate")
