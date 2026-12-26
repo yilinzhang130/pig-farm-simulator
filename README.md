@@ -1,6 +1,9 @@
 # Pig Farm Simulator · 养猪场模拟器
 
-**[中文说明](README.zh-CN.md)** · **[Download](#download)** · **[Trailer](https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4)**
+**[中文说明](README.zh-CN.md)** · **[Play in your browser](https://yilinzhang130.github.io/pig-farm-simulator/)** · **[Download](#download)** · **[Trailer](https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4)**
+
+<h2 align="center"><a href="https://yilinzhang130.github.io/pig-farm-simulator/">🐖 Play now in your browser</a></h2>
+<p align="center">Nothing to install. For a computer with Chrome, Edge or Safari. The first visit loads 42 MB.</p>
 
 <p align="center"><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4"><img src="press/trailer-poster.jpg" alt="Ten pigs in front of a farm, with a play button" width="720"></a></p>
 <p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4">▶ Get the trailer: 28 seconds, 6 MB</a></b></p>
@@ -31,6 +34,10 @@ Pigs grow in real time, about 15 minutes from birth to market. They keep growing
 | ![Breeds on straw](press/screenshots/11-breeds-on-straw.jpg) | ![Winter on the farm](press/screenshots/12-snow.jpg) |
 
 The pictures show the Chinese version. The game opens in your computer's language, and a button on the first screen switches it.
+
+## Play in your browser
+
+**[Open the game](https://yilinzhang130.github.io/pig-farm-simulator/)**. Your farm is saved in that browser on that computer, so clearing the browser's data deletes it. The program below has finer light and shadows and is smoother on very big farms.
 
 ## Download
 
@@ -92,4 +99,4 @@ Run every rule test with `tests/all.sh <path to Godot>`.
 
 ## Licence
 
-[MIT](LICENSE). You may use, change and share it, and even sell your own version, as long as you keep the licence note. The recordings of sounds and instruments are in the public domain. The game runs on [Godot Engine](https://godotengine.org/license), also MIT.
+[MIT](LICENSE). You may use, change and share it, and even sell your own version, as long as you keep the licence note. The recordings of sounds and instruments are in the public domain. The browser version carries letters from Noto Sans SC under the [Open Font Licence](assets/font/OFL.txt). The game runs on [Godot Engine](https://godotengine.org/license), also MIT.

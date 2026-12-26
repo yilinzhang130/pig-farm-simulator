@@ -1,6 +1,9 @@
 # 养猪场模拟器
 
-**[English](README.md)** · **[下载](#下载)** · **[宣传片](https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4)**
+**[English](README.md)** · **[打开网页就能玩](https://yilinzhang130.github.io/pig-farm-simulator/)** · **[下载](#下载)** · **[宣传片](https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4)**
+
+<h2 align="center"><a href="https://yilinzhang130.github.io/pig-farm-simulator/">🐖 打开网页就能玩</a></h2>
+<p align="center">不用安装。请用电脑上的 Chrome、Edge 或 Safari 打开，第一次要加载 42 MB。</p>
 
 <p align="center"><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4"><img src="press/trailer-poster.jpg" alt="十头猪站在猪场前，中间有播放按钮" width="720"></a></p>
 <p align="center"><b><a href="https://github.com/yilinzhang130/pig-farm-simulator/raw/main/press/trailer.mp4">▶ 下载宣传片（28秒，6 MB）</a></b></p>
@@ -29,6 +32,10 @@
 | ![现代化AI猪场](press/screenshots/01-ai-farm.jpg) | ![进猪舍先洗澡](press/screenshots/02-shower.jpg) |
 | ![六层养猪大楼](press/screenshots/07-six-storey-buildings.jpg) | ![肉厂](press/screenshots/05-meat-factory.jpg) |
 | ![各种猪](press/screenshots/11-breeds-on-straw.jpg) | ![冬天的猪场](press/screenshots/12-snow.jpg) |
+
+## 网页版
+
+**[打开游戏](https://yilinzhang130.github.io/pig-farm-simulator/)**。猪场保存在这台电脑的这个浏览器里，清除浏览器数据会把它一起删掉。下面的下载版光影更细，养很多猪时也更流畅。
 
 ## 下载
 
@@ -76,4 +83,4 @@
 
 ## 许可
 
-[MIT](LICENSE)。可以自由使用、修改、分享，也可以拿去做自己的版本出售，只要保留许可说明。音效和乐器录音属于公有领域。游戏使用同样是 MIT 许可的 [Godot 引擎](https://godotengine.org/license)。
+[MIT](LICENSE)。可以自由使用、修改、分享，也可以拿去做自己的版本出售，只要保留许可说明。音效和乐器录音属于公有领域。网页版自带的 Noto Sans SC 字体使用 [OFL 许可](assets/font/OFL.txt)。游戏使用同样是 MIT 许可的 [Godot 引擎](https://godotengine.org/license)。

@@ -16,6 +16,7 @@ const Music = preload("res://scripts/music.gd")
 const Boards = preload("res://scripts/rivallook.gd")
 const Firm = preload("res://scripts/companylook.gd")
 const Spread = preload("res://scripts/spreadlook.gd")
+const Web = preload("res://scripts/web.gd")
 var save_path := "user://farm.save"
 
 var farm = Farm.new()
@@ -51,13 +52,14 @@ var _hidden_at := 0.0
 func _ready() -> void:
 	var to := Lang.saved(); for a in OS.get_cmdline_user_args(): if a.begins_with("--lang="): to = a.trim_prefix("--lang=")
 	Lang.use(to)
-	Scenery.build(self); plant = Plant.new(); plant.farm = farm; add_child(plant); spread = Spread.new(); spread.main = self; add_child(spread); firm = Firm.new(); firm.farm = farm; firm.visible = false; add_child(firm); get_viewport().size_changed.connect(_sharpness); _sharpness()
+	Scenery.build(self); if _spared: Scenery.spare(_spared)
+	plant = Plant.new(); plant.farm = farm; add_child(plant); spread = Spread.new(); spread.main = self; add_child(spread); firm = Firm.new(); firm.farm = farm; firm.visible = false; add_child(firm); get_viewport().size_changed.connect(_sharpness); _sharpness()
 	cam = Camera3D.new(); cam.fov = 26.0; cam.far = 400.0; add_child(cam)
 	ghost = Node3D.new(); add_child(ghost)
 	var t := TorusMesh.new(); t.inner_radius = 0.485; t.outer_radius = 0.515; ring = M.part(self, t, Vector3(0, 0.08, 0), M.mat(Color("f0c24a"), 0.5, 0.9)); ring.visible = false
 	sound = Sound.new(); sound.firm = firm; add_child(sound); firm.noise.connect(func(what: String, where: Vector3, loud: float): sound.at(what, where.x, where.z, loud))
 	music = Music.new(); add_child(music)
-	farm.event.connect(_on_event)
+	farm.event.connect(_on_event); if Web.on: farm.max_step = 0.25      # a slow browser works the farm out once a picture, never twice
 	farm.new_farm("large_white", 3)
 	ui = Ui.new(); ui.main = self; add_child(ui); Barn.font = ui.bold
 	redraw()
@@ -119,7 +121,12 @@ func save() -> void:
 	f.store_double(Time.get_unix_time_from_system()); f.store_buffer(farm.pack()); f.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path + ".new"), ProjectSettings.globalize_path(save_path))
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST: save()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and Web.on: save()      # a web page can be closed without a word
+## Somebody looks at the page again. The farm catches up on the time it stood still.
+func _back(gone: float) -> void:
+	if not playing or paused or ui.reading: return
+	if gone < 120.0: farm.catch_up(gone); redraw(); return
+	ui.welcome_back(farm.catch_up(gone)); redraw()
 
 func redraw() -> void:
 	plant.clear(); firm.clear()
@@ -129,6 +136,7 @@ func redraw() -> void:
 
 # ---------------------------------------------------------------- every frame
 func _process(dt: float) -> void:
+	var gone := Web.missed(); if gone > 0.0: _back(gone)
 	dt = minf(dt, 0.25); music.live(dt, playing, paused or not sound.on)
 	if playing and news: _tell_news()
 	if playing and not paused and not ui.reading: farm.tick(dt)
@@ -138,7 +146,8 @@ func _process(dt: float) -> void:
 	sound.live(farm, dt, _focus, _far, Scenery.now.rain, paused or not playing)
 	if playing: _save_t += dt; if _save_t > 10.0: _save_t = 0.0; save()
 	_show_boards(dt); firm.live(0.0 if paused else dt); spread.visible = firm.place == "farm"; if firm.place != "farm": return      # the farm goes on, but nobody is looking
-	_show_rooms(); _show_showers(dt); _show_pigs(dt); _show_people(dt); spread.live(ui.health); plant.live(0.0 if paused else dt, _focus, _far); plant.after(0.0 if paused else dt); _show_lorries(dt); _show_ghost()
+	_show_rooms(); _show_showers(dt); if not Web.simple() or pigs.size() < 250 or Engine.get_frames_drawn() % 2 == 0: _show_pigs(dt if not Web.simple() or pigs.size() < 250 else dt * 2.0)
+	_show_people(dt); spread.live(ui.health); plant.live(0.0 if paused else dt, _focus, _far); plant.after(0.0 if paused else dt); _show_lorries(dt); _show_ghost()
 ## A sound from a building of the site you are looking at.
 func _firm_sound(what: String, sid: int, uid: int, loud: float) -> void:
 	if firm.place != "site" or firm.sid != sid or not firm.units.has(uid): return
@@ -148,13 +157,16 @@ func _room_sound(what: String, id: int, loud: float) -> void:
 ## Keeps the picture smooth on big screens and slower computers: the 3D view is drawn a little smaller and sharpened, the menus stay crisp.
 var _slow := 0.0
 var _count := 0
+static var _spared := 0           # how much of the fine light a slow browser has given up
 func _sharpness() -> void:
-	var v := get_viewport(); var px := float(v.get_visible_rect().size.x * v.get_visible_rect().size.y) if not get_window() else float(get_window().size.x * get_window().size.y); v.mesh_lod_threshold = 2.0; v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; v.fsr_sharpness = 0.4; v.scaling_3d_scale = clampf(sqrt(2300000.0 / maxf(px, 1.0)), 0.45, 1.0); _slow = 0.0; _count = 0
+	var v := get_viewport(); var px := float(v.get_visible_rect().size.x * v.get_visible_rect().size.y) if not get_window() else float(get_window().size.x * get_window().size.y); v.mesh_lod_threshold = 2.0; v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if Web.simple() else Viewport.SCALING_3D_MODE_FSR; v.fsr_sharpness = 0.4; v.scaling_3d_scale = clampf(sqrt(2300000.0 / maxf(px, 1.0)), 0.45, 1.0); _slow = 0.0; _count = 0
 func _watch(dt: float) -> void:
 	if not get_window().has_focus() or paused or not playing: _slow = 0.0; _count = 0; return
 	_slow += dt; _count += 1
 	if _slow < 3.0: return
-	var v := get_viewport(); if _slow / _count > 1.0 / 42.0 and v.scaling_3d_scale > 0.5: v.scaling_3d_scale = maxf(0.5, v.scaling_3d_scale - 0.12)
+	var v := get_viewport(); var late := _slow / _count > 1.0 / 42.0
+	if late and Web.simple() and _spared < 3: _spared += 1; Scenery.spare(_spared); v.msaa_3d = Viewport.MSAA_DISABLED if _spared > 1 else v.msaa_3d
+	elif late and v.scaling_3d_scale > 0.5: v.scaling_3d_scale = maxf(0.5, v.scaling_3d_scale - 0.12)
 	_slow = 0.0; _count = 0
 func _camera(dt: float) -> void:
 	if playing and not ui.typing():
@@ -209,6 +221,7 @@ func _show_rooms() -> void:
 				if i.kind in ["line", "robot", "climate"]: m.position = Vector3.ZERO; M.fitted(farm, r, i.kind, m)
 				if i.kind == "robot" and not n.has_node("Bot"): M._bot(n, r)
 				if i.kind == "latch": m.position += Vector3(farm.SIDES[r.side].x * 0.45, 0, farm.SIDES[r.side].y * 0.45); m.rotation.y = 0.0 if r.side % 2 == 0 else PI / 2
+			Web.pack(n)
 		if r.kind == "surgery": var lit: OmniLight3D = rooms[r.id].find_child("Glow", true, false); if lit: lit.light_energy = lerpf(lit.light_energy, 1.5 if farm.s.pigs.any(func(p): return p.table) else 0.0, 0.08)
 		var node: Node3D = rooms[r.id]; if r.kind in D.BARN: Barn.live(farm, r, node, 0.0 if paused else get_process_delta_time())
 		var food := node.get_node_or_null("Food")
@@ -232,7 +245,7 @@ func _show_rooms() -> void:
 		if fire: fire.visible = farm.s.temp < 16.0
 	_prune(rooms, farm.s.rooms); _show_guards()
 	for m in farm.s.muck:
-		if not piles.has(m.id): var n := M.muck(); n.position = Vector3(m.x, 0.03, m.y); n.rotation.y = m.r; add_child(n); piles[m.id] = n
+		if not piles.has(m.id): var n: Node3D = Web.pack(M.muck()); n.position = Vector3(m.x, 0.03, m.y); n.rotation.y = m.r; add_child(n); piles[m.id] = n
 	_prune(piles, farm.s.muck)
 ## The lorry wash, the fence, the hedge, and a boot bath at every gate, once they are bought.
 var guards := {}
@@ -244,7 +257,7 @@ func _show_guards() -> void:
 				var n: Node3D = rooms[r.id]; var bath := n.get_node_or_null("Bath")
 				if have and bath == null and (r.kind in D.PENS or r.kind == "quarantine"): bath = M.boot_bath(r.side % 2 == 0); bath.name = "Bath"; var d: Vector2 = farm.door_pos(r) + Vector2(farm.SIDES[r.side]) * 0.86; bath.position = Vector3(d.x, 0.02, d.y); n.add_child(bath)
 				elif not have and bath: bath.queue_free()
-		elif have and not guards.has(k): guards[k] = Barn.guard(k) if k in ["power", "lock"] else Scenery.guard(k); add_child(guards[k])
+		elif have and not guards.has(k): guards[k] = Web.pack(Barn.guard(k) if k in ["power", "lock"] else Scenery.guard(k)); add_child(guards[k])
 		elif not have and guards.has(k): guards[k].queue_free(); guards.erase(k)
 	if guards.has("wheel"): var near := false; for o in lorries.values(): near = near or (o.visible and absf(o.position.x - D.WASH_X) < 2.6); guards.wheel.get_node("Spray").emitting = near and not paused
 ## A shower room at the door of every barn. It moves when something is built in its place.

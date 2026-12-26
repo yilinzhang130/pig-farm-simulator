@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>养猪场模拟器 · Pig Farm Simulator</title>
+<meta name="description" content="免费的养猪经营游戏，打开网页就能玩。Raise real pig breeds, from one pig house to six-storey buildings. Free, in your browser.">
+<meta property="og:title" content="养猪场模拟器 · Pig Farm Simulator">
+<meta property="og:description" content="免费的养猪经营游戏，打开网页就能玩。从一栋猪舍养到六层楼。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://yilinzhang130.github.io/pig-farm-simulator/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #23292d; color: #f8f7f4; font-family: "Avenir Next", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+#canvas { display: block; touch-action: none; }
+#canvas:focus { outline: none; }
+#cover { position: fixed; inset: 0; display: flex; flex-direction: column; background: #23292d; transition: opacity .5s; overflow: auto; }
+#cover.gone { opacity: 0; pointer-events: none; }
+.text { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 28px 22px 20px; gap: 12px; }
+h1 { margin: 0; font-size: clamp(32px, 5.4vw, 60px); line-height: 1.1; letter-spacing: .01em; }
+p { margin: 0; line-height: 1.55; font-size: 16px; color: #c9ced0; max-width: 36em; }
+#bar { width: min(420px, 82vw); height: 8px; border-radius: 4px; background: #3a4248; overflow: hidden; margin-top: 10px; }
+#fill { height: 100%; width: 0; background: #e3ae45; transition: width .2s; }
+#say { min-height: 1.6em; font-variant-numeric: tabular-nums; color: #f8f7f4; }
+button { font: inherit; font-weight: 700; font-size: 17px; color: #23292d; background: #e3ae45; border: 0; border-radius: 6px; padding: 12px 26px; cursor: pointer; }
+button:hover { background: #efc063; }
+button:focus-visible, a:focus-visible { outline: 3px solid #f8f7f4; outline-offset: 2px; }
+a { color: #e3ae45; }
+.small { font-size: 14px; color: #a7afb3; }
+.pigs { flex: 0 1 38vh; min-height: 120px; background: url(cover.jpg) center bottom / cover; -webkit-mask-image: linear-gradient(transparent, #000 34%); mask-image: linear-gradient(transparent, #000 34%); }
+[hidden] { display: none !important; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="cover">
+	<div class="text">
+		<h1 id="name"></h1>
+		<p id="lead"></p>
+		<div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="say"><div id="fill"></div></div>
+		<p id="say" aria-live="polite"></p>
+		<button id="go" hidden></button>
+		<p class="small" id="note"></p>
+	</div>
+	<div class="pigs"></div>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const PACKED = /*PACKED*/{}/*PACKED*/;      // size of every packed file, filled in by web/build.sh
+const HOME = 'https://github.com/yilinzhang130/pig-farm-simulator';
+const zh = (navigator.language || 'zh').toLowerCase().startsWith('zh');
+const $ = (id) => document.getElementById(id);
+const T = zh ? {
+	name: '养猪场模拟器', lead: '从一栋猪舍养到六层楼。免费，没有广告，打开就玩。',
+	load: (a, b) => `正在加载 ${a} / ${b} MB`, wait: '正在搭猪圈……',
+	note: `第一次要多等一会儿，以后会快很多。进度存在这个浏览器里，清除浏览器数据会一起删掉。想要更好的画面，可以<a href="${HOME}/blob/main/README.zh-CN.md#下载">下载电脑版</a>。<a href="LICENSES.txt">许可证</a>`,
+	phone: '这款游戏是给电脑做的，用鼠标玩。手机上可能很慢，按钮也很小。', go: '还是试试',
+	broken: '这个浏览器打不开游戏。请换成新版的 Chrome、Edge 或 Safari，或者下载电脑版。', failed: '加载没有完成。请检查网络，再刷新页面。',
+} : {
+	name: 'Pig Farm Simulator', lead: 'From one pig house to six-storey buildings. Free, no adverts, nothing to install.',
+	load: (a, b) => `Loading ${a} of ${b} MB`, wait: 'Building the pens…',
+	note: `The first visit takes a little longer. Your farm is saved in this browser, so clearing browser data deletes it. For better graphics, <a href="${HOME}#download">get the version for your computer</a>. <a href="LICENSES.txt">Licences</a>`,
+	phone: 'This game is made for a computer and a mouse. On a phone it may be slow, and the buttons are small.', go: 'Try it anyway',
+	broken: 'This browser cannot run the game. Please use a recent Chrome, Edge or Safari, or download the version for your computer.', failed: 'Loading did not finish. Please check your connection and refresh the page.',
+};
+document.documentElement.lang = zh ? 'zh' : 'en';
+$('name').textContent = T.name; $('lead').textContent = T.lead; $('note').innerHTML = T.note;
+function tell(text) { $('say').textContent = text; }
+function show(part) { const p = Math.round(part * 100); $('fill').style.width = p + '%'; $('bar').setAttribute('aria-valuenow', p); }
+
+// The big files are sent packed and unpacked here, which makes the first visit much shorter.
+const plain = window.fetch.bind(window); const total = Object.values(PACKED).reduce((a, b) => a + b, 0); const got = {};
+function count(name, body) {
+	return body.pipeThrough(new TransformStream({ transform(piece, out) {
+		got[name] = (got[name] || 0) + piece.byteLength; const sum = Object.values(got).reduce((a, b) => a + b, 0); const mb = (n) => (n / 1048576).toFixed(0);
+		show(sum / total); tell(sum >= total ? T.wait : T.load(mb(sum), mb(total))); out.enqueue(piece);
+	} }));
+}
+window.fetch = async function (what, how) {
+	const name = String(what.url || what).split('?')[0].split('/').pop();
+	if (!PACKED[name] || typeof DecompressionStream === 'undefined') return plain(what, how);
+	const r = await plain(name + '.gz?v=' + PACKED[name], how); if (!r.ok || !r.body) return plain(what, how);
+	return new Response(count(name, r.body).pipeThrough(new DecompressionStream('gzip')), { status: 200, headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+};
+
+function stop(text, err) { if (err) console.error(err); $('bar').hidden = true; $('go').hidden = true; tell(text); }
+function begin() {
+	$('go').hidden = true; $('bar').hidden = false; tell(T.load(0, total ? (total / 1048576).toFixed(0) : 60));
+	new Engine(GODOT_CONFIG).startGame({}).then(() => { $('cover').classList.add('gone'); setTimeout(() => $('cover').remove(), 600); $('canvas').focus(); }, (e) => stop(T.failed, e));
+}
+if (Engine.getMissingFeatures({ threads: false }).length) stop(T.broken);
+else if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { $('bar').hidden = true; tell(T.phone); $('go').textContent = T.go; $('go').hidden = false; $('go').onclick = begin; }
+else begin();
+</script>
+</body>
+</html>

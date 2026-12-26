@@ -3,6 +3,7 @@ extends Node3D
 ## The tall buildings are cut open at the front like a model, and every floor stands a little further back, so you can see the pigs on all of them.
 const RivalLook = preload("res://scripts/rivallook.gd")
 const D = preload("res://scripts/data.gd")
+const Web = preload("res://scripts/web.gd")
 const Lang = preload("res://scripts/lang.gd")
 static func T(s: String) -> String: return Lang.t(s)
 const M = preload("res://scripts/models.gd")
@@ -263,7 +264,7 @@ static func coat(breed: String) -> ShaderMaterial:
 		var code := ""
 		for l in Look.PIG.split("\n"): code += ("varying flat vec4 skin;instance uniform float young=1.0;" if l.begins_with("instance uniform") else l) + "\n"
 		code = code.replace("void vertex(){P=VERTEX;", "void vertex(){vec4 ic=INSTANCE_CUSTOM;float ph=ic.x*6.2832;float lie=ic.y>.5&&ic.y<1.5?1.0:0.0;float eat=ic.y>1.5?1.0:0.0;float T=TIME;vec4 leg=vec4(-1.18,-1.18,-1.05,-1.05)*lie;vec4 knee=vec4(2.0,2.0,-.45,-.45)*lie;vec4 head=vec4(.50*eat+.16*lie+sin(T*11.0+ph)*.05*eat+sin(T*.9+ph*1.7)*.05,sin(T*.5+ph*2.3)*.26*(1.0-eat)*(1.0-lie),young,max(0.0,sin(T*.8+ph*3.1)-.93)*9.0*sin(T*26.0));float br=sin(T*1.7+ph)*.008;vec4 body=vec4(1.0+br,1.0+br,1.0,sin(T*3.0+ph)*.35);skin=vec4(floor(ic.z),fract(ic.z),ic.w,0.0);P=VERTEX;")
-		var sh := Shader.new(); sh.code = code; var from := Look.pig(breed, M.LOOK[breed]); var m := ShaderMaterial.new(); m.shader = sh
+		var sh := Shader.new(); Web.shade(sh, code); var from := Look.pig(breed, M.LOOK[breed]); var m := ShaderMaterial.new(); m.shader = sh
 		for k in ["ta", "tn", "hair", "len", "wide", "nose"]: m.set_shader_parameter(k, from.get_shader_parameter(k))
 		_hide[breed] = m
 	return _hide[breed]
@@ -282,7 +283,7 @@ func _herd(n: Node3D, at: Vector3, pens: int, w: float, d: float, seed_value: in
 				for i in rows: var x := w - 0.42 if flip else 0.42; list.append([o + Vector3(x, 0, 0.78 + i * 1.44), (0.0 if r.randf() < 0.5 else PI) + r.randf_range(-0.07, 0.07)])
 	for q in list: q.append(r.randf()); q.append(1 if r.randf() < 0.45 else 2 if r.randf() < 0.35 else 0)
 	for i in range(list.size() - 1, 0, -1): var j := r.randi() % (i + 1); var k = list[i]; list[i] = list[j]; list[j] = k
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.set_meta("fan", true); n.add_child(o); return {"mm": mm, "node": o, "list": list, "kg": -9.0, "breed": "", "ill": "", "lift": false}
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = Web.simple(); var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.set_meta("fan", true); n.add_child(o); return {"mm": mm, "node": o, "list": list, "kg": -9.0, "breed": "", "ill": "", "lift": false}
 ## Puts the right number of pigs of the right size on a floor.
 func _stock(si, u, f: Dictionary, h: Dictionary, _i: int) -> void:
 	var mum: bool = f.use == "mums"; var kg: float = 190.0 if mum else f.kg; var ill: String = "asf" if f.known else f.ill.k if f.ill and f.ill.seen else ""; var many := ceili(h.list.size() * clampf(f.n / 1000.0, 0.0, 1.0) * (0.6 if mum else 1.0))
@@ -304,7 +305,9 @@ func pick_pig(from: Vector3, dir: Vector3) -> int:
 	return best
 static func _put(h: Dictionary, breed: String, kg: float, ill: String, many: int) -> void:
 	var mm: MultiMesh = h.mm
-	if h.breed != breed: h.breed = breed; mm.instance_count = 0; mm.mesh = M._skin("pig_" + breed); mm.instance_count = h.list.size(); h.node.material_override = coat(breed); h.kg = -9.0
+	if h.breed != breed:
+		h.breed = breed; mm.instance_count = 0; mm.mesh = M._skin("pig_" + breed); mm.instance_count = h.list.size(); h.node.material_override = coat(breed); h.kg = -9.0
+		if mm.use_colors: for i in mm.instance_count: mm.set_instance_color(i, Color.WHITE)      # a browser takes "no colour given" for black
 	if absf(h.kg - kg) > 3.0 or h.ill != ill:
 		h.kg = kg; h.ill = ill; var size: float = maxf(0.27, 0.92 * pow(kg / 125.0, 0.36)); var mark: float = {"prrs": 1.0, "erysipelas": 2.0, "asf": 3.0, "dysentery": 4.0}.get(ill, 0.0); h.node.set_instance_shader_parameter("young", lerpf(1.24, 1.0, clampf(kg / 60.0, 0, 1)))
 		for i in h.list.size():

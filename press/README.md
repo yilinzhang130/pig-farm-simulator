@@ -12,7 +12,8 @@ You may use everything in this folder, and the two trailers, to write about, str
 | Name | Pig Farm Simulator, 养猪场模拟器 |
 | Kind | Management game, seen from above, one player |
 | Price | Free, open source (MIT), no adverts |
-| Runs on | Windows, Mac, Linux |
+| Play now | https://yilinzhang130.github.io/pig-farm-simulator/ |
+| Runs on | Web browser on a computer, Windows, Mac, Linux |
 | Languages | Chinese, English |
 | Made with | Godot 4.8 |
 | State | Early version |

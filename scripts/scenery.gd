@@ -4,6 +4,7 @@ const D = preload("res://scripts/data.gd")
 const M = preload("res://scripts/models.gd")
 const BarnLook = preload("res://scripts/barnlook.gd")
 const Look = preload("res://scripts/look.gd")
+const Web = preload("res://scripts/web.gd")
 
 static func build(root: Node3D) -> void:
 	# The scenery is built again when the language changes, so nothing may point at the old one.
@@ -16,6 +17,8 @@ static func build(root: Node3D) -> void:
 	M.part(root, M.box(200, 0.05, D.LANE - 0.5), Vector3(D.W / 2.0, -0.02, D.H + D.LANE / 2.0), _lane())
 	for z in [D.H + 0.13, D.H + D.LANE - 0.13]: M.part(root, M.box(200, 0.075, 0.16), Vector3(D.W / 2.0, 0.0, z), Look.surf("concrete", Color("c4c0b6"), {"per": 2.0, "keep": 0.0, "grime": 0.5}))
 	var old := Node3D.new(); root.add_child(old); _fence(old); var steel := Node3D.new(); root.add_child(steel); _steel_fence(steel); steel.visible = false; _yards = [old, steel]; _house(root); _terraces(root); _plants(root); _patch(root); _festivals(root); _sky(root)
+	for n in _yards + _west + _gaps + _cabbages + _wild.values() + ([_meadow] if _meadow else []): n.set_meta("apart", true)      # these come and go
+	Web.pack(root)
 
 # ---------------------------------------------------------------- the year on the land
 static var _sun: DirectionalLight3D
@@ -116,11 +119,11 @@ static func _festivals(root: Node3D) -> void:
 
 static func _light(root: Node3D) -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-46, -42, 0); sun.light_color = Color("fff0d6"); sun.light_energy = 1.75; sun.light_angular_distance = 0.6
-	sun.shadow_enabled = true; sun.shadow_blur = 1.0; sun.directional_shadow_max_distance = 85.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.8
+	sun.shadow_enabled = true; sun.shadow_blur = 1.0; sun.directional_shadow_max_distance = 85.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Web.simple() else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.8
 	root.add_child(sun); _sun = sun
 	var e := Environment.new(); var sky := Sky.new(); var sm := ProceduralSkyMaterial.new(); sm.sky_top_color = Color("5f86b5"); sm.sky_horizon_color = Color("c7d3da"); sm.ground_bottom_color = Color("4d483c"); sm.ground_horizon_color = Color("a9a894"); sm.sun_angle_max = 20.0; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_sky_contribution = 0.55; e.ambient_light_color = Color("c3d3ea"); e.ambient_light_energy = 0.78; e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.12
+	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 0.62 if Web.simple() else 1.12      # measured: with these two numbers both kinds of graphics show the same colours
 	e.ssao_enabled = true; e.ssao_radius = 0.55; e.ssao_intensity = 2.4; e.ssao_power = 1.4; e.ssao_light_affect = 0.12
 	e.fog_enabled = true; e.fog_mode = Environment.FOG_MODE_DEPTH; e.fog_depth_begin = 60.0; e.fog_depth_end = 220.0; e.fog_light_color = Color("c9d6da"); e.fog_density = 0.7; e.fog_sky_affect = 0.0
 	e.glow_enabled = true; e.glow_intensity = 0.22; e.glow_bloom = 0.0; e.glow_hdr_threshold = 1.3
@@ -128,7 +131,7 @@ static func _light(root: Node3D) -> void:
 	var w := WorldEnvironment.new(); w.environment = e; root.add_child(w); _env = e
 
 static func _shader(code: String) -> ShaderMaterial:
-	var sh := Shader.new(); sh.code = code; var m := ShaderMaterial.new(); m.shader = sh
+	var sh := Shader.new(); Web.shade(sh, code); var m := ShaderMaterial.new(); m.shader = sh
 	return m
 static func _give(m: ShaderMaterial, set: Dictionary) -> ShaderMaterial:
 	for k in set: m.set_shader_parameter(k, Look.tex(set[k]))
@@ -171,6 +174,10 @@ float sw=smoothstep(0.0,.5,snow*1.15-a*.4-q.w*.2)*step(.01,snow)*mix(1.0,.35,smo
 	_give(m, {"st": "road_a", "sn": "road_n", "gt": "soil_a", "gn": "soil_n"}); m.set_shader_parameter("at", Vector2(D.H + D.LANE / 2.0, D.LANE / 2.0 - 0.25)); return m
 ## The company's sites are much larger than the farm, so shadows and clear air have to reach further there.
 static func far_view(on: bool) -> void: reach = 90.0 if on else 0.0; _sun.directional_shadow_max_distance = 190.0 if on else 85.0
+## A browser that cannot keep up gives up the finest light first: soft corners, then smooth edges, then sharp shadows.
+static func spare(k: int) -> void:
+	if k >= 1: _env.ssao_enabled = false; _env.glow_enabled = false
+	if k >= 3: RenderingServer.directional_shadow_atlas_set_size(2048, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 static func grid(on: bool) -> void:
 	M._mats["yard"].set_shader_parameter("grid", 1.0 if on else 0.0); for k in _own: var g = _own[k].get_node_or_null("Grid"); if g: g.visible = on
 
@@ -187,7 +194,7 @@ static func land(farm) -> void:
 	owned = farm.s.land; for k in _own: _own[k].queue_free()
 	_own.clear()
 	for k in D.GROUND_ORDER: if _wild.has(k): _wild[k].visible = not owned.has(k)
-	for k in D.GROUND_ORDER: var n: Node3D = LandLook.ground(farm, k); _root.add_child(n); _own[k] = n
+	for k in D.GROUND_ORDER: var n: Node3D = Web.pack(LandLook.ground(farm, k)); _root.add_child(n); _own[k] = n
 	_hide_ways()
 static func _hide_ways() -> void:
 	for l in [[_west, "meadow"], [_gaps, "south"]]:
@@ -290,7 +297,7 @@ static func _terraces(root: Node3D) -> void:
 	var water := _seasonal("void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 void fragment(){vec2 p=wp.xz;float t=TIME*.35;vec2 w=vec2(n(p*4.0+t)-n(p*4.0+vec2(.3,0)+t),n(p*4.0-t)-n(p*4.0+vec2(0,.3)-t))*.10;float a=n(p*.6);vec3 c=mix(vec3(.075,.095,.095),vec3(.13,.155,.155),a*.7+n(p*.17)*.3);float dry=smoothstep(.85,1.0,cover);c=mix(c,rice*.62,dry*.92);float ice=smoothstep(.2,.8,snow);c=mix(c,vec3(.62,.68,.74),ice*.8);ALBEDO=c;ROUGHNESS=mix(.06,.85,max(dry,ice*.8));SPECULAR=.55;NORMAL=normalize((VIEW_MATRIX*vec4(normalize(vec3(w.x,1.0,w.y)),0.0)).xyz);}")
 	var bank := _textured("void fragment(){" + FIELD + "vec3 nn=normalize(transpose(mat3(VIEW_MATRIX))*NORMAL);float side=smoothstep(.85,.45,nn.y);vec2 u=vec2(wp.x,wp.y*1.4)/2.0;vec3 sd=texture(st,u).rgb;sd=mix(vec3(dot(sd,vec3(.3,.6,.1))),sd,.6)*.62;float k=side*smoothstep(.25,.6,mid+sq.w*.4);vec3 c=mix(grass,sd,k*.75);float sw=smoothstep(0.0,.45,snow*1.2-b*.3)*step(.01,snow)*smoothstep(.2,.7,nn.y);ALBEDO=mix(c*(1.0-.25*wet),vec3(.80,.84,.90),sw*.95);ROUGHNESS=.95;SPECULAR=.25;NORMAL=normalize((VIEW_MATRIX*vec4(normalize(nn+vec3(gq.x,0.0,gq.y)*.8),0.0)).xyz);}")
-	(bank.shader as Shader).code = (bank.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;render_mode cull_disabled;")
+	Web.shade(bank.shader, bank.shader.get_meta("raw").replace("shader_type spatial;", "shader_type spatial;render_mode cull_disabled;"))
 	var r := RandomNumberGenerator.new(); r.seed = 21; var spots := [[], [], [], [], [], []]; rows = []
 	for i in 6:
 		var curve := []

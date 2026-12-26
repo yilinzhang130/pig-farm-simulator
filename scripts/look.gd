@@ -1,5 +1,6 @@
 extends RefCounted
 ## Everything that makes surfaces look real: the baked textures, and the shaders that wrap them around any shape.
+const Web = preload("res://scripts/web.gd")
 static var _tex := {}
 static var _mats := {}
 static var _on := false
@@ -25,7 +26,7 @@ else{vec3 n=normalize(N);vec3 w=pow(abs(n),vec3(5.0));w/=w.x+w.y+w.z;vec3 q=P/pe
 col=mix(col,vec3(.78),plain)*tint.rgb;float rl=length(ribs);if(rl>0.0){float c=dot(P,ribs);wn=normalize(wn+(inv*(MODEL_NORMAL_MATRIX*(ribs/rl)))*cos(c)*.55);col*=.80+.20*sin(c);}float g=grime*smoothstep(.55,.0,W.y+nr.a*.3-.15);col=mix(col,vec3(.115,.085,.055),clamp(g,0.0,.85));float up=clamp(wn.y,0.0,1.0);float s=snow*cover*smoothstep(.45,.85,up)*smoothstep(.0,.5,snow*1.5-nr.a*.5);col=mix(col,vec3(.80,.84,.90),s*.95);
 ALBEDO=col*(1.0-.22*wet*up*(1.0-metal));ROUGHNESS=mix(clamp(nr.b*rough,.06,1.0),.35,wet*up*.5*(1.0-s));METALLIC=metal*(1.0-g)*(1.0-s);SPECULAR=.4;AO=mix(.75,1.0,smoothstep(.2,.6,nr.a));AO_LIGHT_AFFECT=.25;NORMAL=normalize((VIEW_MATRIX*vec4(wn,0.0)).xyz);EMISSION=col*glow;}"
 static func _shader(k: String, code: String) -> Shader:
-	if not _mats.has("s_" + k): var s := Shader.new(); s.code = code; _mats["s_" + k] = s
+	if not _mats.has("s_" + k): var s := Shader.new(); Web.shade(s, code); _mats["s_" + k] = s
 	return _mats["s_" + k]
 ## kind: name of a baked texture. set: any of the uniforms above.
 static func surf(kind: String, tint := Color.WHITE, set := {}) -> ShaderMaterial:
