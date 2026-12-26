@@ -9,6 +9,7 @@ const Icon = preload("res://scripts/icon.gd")
 const Sign = preload("res://scripts/sign.gd")
 const Graph = preload("res://scripts/graph.gd")
 const YearStrip = preload("res://scripts/yearstrip.gd")
+const Web = preload("res://scripts/web.gd")
 const INK := Color("20262a")
 const DIM := Color("626c72")
 const PAPER := Color("f8f7f4")
@@ -46,14 +47,21 @@ var _over: Control
 var _faces := {}
 var _hud := {}
 var _bar: Control
-var bold: SystemFont
-var body: SystemFont
+var bold: Font
+var body: Font
+
+## Letters come from the computer's own fonts, Chinese ones too. A browser cannot lend its fonts to a game, so the web version brings its own.
+static func _font(weight: int) -> Font:
+	if Web.on:
+		var w := FontFile.new(); w.data = FileAccess.get_file_as_bytes("res://assets/font/sc%d.ttf" % weight); w.antialiasing = TextServer.FONT_ANTIALIASING_GRAY; w.generate_mipmaps = true
+		if weight == 700: w.fallbacks = [_font(500)]      # the bold one holds only the common characters
+		return w
+	var f := SystemFont.new(); f.font_names = PackedStringArray(["Avenir Next", "Segoe UI", "Noto Sans"]); f.font_weight = weight
+	var zh := SystemFont.new(); zh.font_names = PackedStringArray(["Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Heiti SC"]); zh.font_weight = weight
+	var v := FontVariation.new(); v.base_font = zh; v.variation_embolden = 0.75 if weight == 700 else 0.0; f.fallbacks = [v]; return f
 
 func _ready() -> void:
-	bold = SystemFont.new(); bold.font_names = PackedStringArray(["Avenir Next", "Segoe UI", "Noto Sans"]); bold.font_weight = 700
-	body = SystemFont.new(); body.font_names = PackedStringArray(["Avenir Next", "Segoe UI", "Noto Sans"]); body.font_weight = 500
-	# Chinese comes from the computer's own Chinese font
-	for f in [bold, body]: var zh := SystemFont.new(); zh.font_names = PackedStringArray(["Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Heiti SC"]); zh.font_weight = f.font_weight; var v := FontVariation.new(); v.base_font = zh; v.variation_embolden = 0.75 if f == bold else 0.0; f.fallbacks = [v]
+	bold = _font(700); body = _font(500)
 	_root = Control.new(); _root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_root)
 	var th := Theme.new(); th.default_font = body; th.default_font_size = 15; th.set_color("font_color", "Label", INK); _root.theme = th
 	th.set_stylebox("panel", "TooltipPanel", sb(PLUM, 10, 13, 9)); th.set_color("font_color", "TooltipLabel", PAPER); th.set_font_size("font_size", "TooltipLabel", 15)
@@ -97,7 +105,7 @@ func _portrait(breed: String) -> Texture2D:
 	var v := SubViewport.new(); v.size = Vector2i(300, 220); v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(v)
 	var p := M.pig(breed); p.rotation.y = 0.72; v.add_child(p)
 	var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-42, 28, 0); l.light_energy = 1.45; l.shadow_enabled = true; v.add_child(l)
-	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("fff3ea"); e.ambient_light_energy = 0.62; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_white = 2.5; var w := WorldEnvironment.new(); w.environment = e; v.add_child(w)
+	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("fff3ea"); e.ambient_light_energy = 0.62; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_white = 2.5; e.tonemap_exposure = 0.6 if Web.simple() else 1.0; var w := WorldEnvironment.new(); w.environment = e; v.add_child(w)
 	var c := Camera3D.new(); c.fov = 19.5; v.add_child(c); c.look_at_from_position(Vector3(0.1, 0.95, 2.75), Vector3(0.05, 0.37, 0)); _again(v)
 	return v.get_texture()
 ## Right after a change of language the first drawing of a portrait comes out wrong, so each one is drawn once more a moment later.

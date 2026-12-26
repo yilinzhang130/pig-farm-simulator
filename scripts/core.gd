@@ -43,7 +43,7 @@ func new_farm(breed := "meishan", seed_value := 0, mode := "village") -> void:
 	_add_room("feed", Rect2i(1, 15, 3, 3), 2)
 	if mode == "modern": s.rooms[0].level = 2; s.tech.works = true; _add_room("office", Rect2i(5, 15, 4, 3), 0); s.done.office = true
 	s.staff.append({"id": _id(), "name": T("You"), "you": true, "feed": 1.0, "clean": 1.0, "care": 1.0, "quirk": "", "wage": 0,
-		"energy": 1.0, "x": 5.5, "y": 19.0, "dir": 0.0, "path": [], "goal": null, "job": null, "queue": [], "home": 0, "carry": "", "load": 0.0, "held": false, "rest": false, "pause": 0.0, "role": "", "busy": 0.0})
+		"moving": false, "energy": 1.0, "x": 5.5, "y": 19.0, "dir": 0.0, "path": [], "goal": null, "job": null, "queue": [], "home": 0, "carry": "", "load": 0.0, "held": false, "rest": false, "pause": 0.0, "role": "", "busy": 0.0})
 	_new_applicants()
 	rebuild_nav()
 
@@ -727,7 +727,7 @@ func hire(i: int) -> String:
 	_pay(a.wage * 3, "wages")
 	s.applicants.remove_at(i)
 	var w = a.duplicate()
-	w.merge({"id": _id(), "you": false, "energy": 1.0, "x": 0.5, "y": 21.5, "dir": 0.0, "path": [], "goal": null, "job": null, "queue": [], "home": 0, "carry": "", "load": 0.0, "held": false, "rest": false, "pause": 0.0, "role": "", "busy": 0.0})
+	w.merge({"id": _id(), "you": false, "moving": false, "energy": 1.0, "x": 0.5, "y": 21.5, "dir": 0.0, "path": [], "goal": null, "job": null, "queue": [], "home": 0, "carry": "", "load": 0.0, "held": false, "rest": false, "pause": 0.0, "role": "", "busy": 0.0})
 	s.staff.append(w); _contact("visitor")
 	_done("hire"); _say("hired", {"id": w.id, "name": w.name, "quirk": w.quirk})
 	return ""

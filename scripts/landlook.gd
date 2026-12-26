@@ -1,6 +1,7 @@
 extends RefCounted
 ## What the land around the yard looks like: a sign while it is for sale, then a fence with fields or a yard for barns inside.
 const D = preload("res://scripts/data.gd")
+const Web = preload("res://scripts/web.gd")
 const Lang = preload("res://scripts/lang.gd")
 static func T(s: String) -> String: return Lang.t(s)
 const M = preload("res://scripts/models.gd")
@@ -53,12 +54,12 @@ static func _track(n: Node3D, modern: bool) -> void:
 	var b := M.boot_bath(not modern); b.position = Vector3(20.5, 0.02, 25.9); n.add_child(b)
 ## Lines between the tiles, seen while you build.
 static func _grid(n: Node3D, q: Rect2) -> void:
-	var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = "shader_type spatial;render_mode unshaded,cull_disabled,depth_draw_never;varying vec3 wp;void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}void fragment(){vec2 z=abs(fract(wp.xz)-.5);float l=smoothstep(.470,.492,max(z.x,z.y));ALBEDO=vec3(.95,.92,.80);ALPHA=l*.42;}"
+	var m := ShaderMaterial.new(); m.shader = Web.shade(Shader.new(), "shader_type spatial;render_mode unshaded,cull_disabled,depth_draw_never;varying vec3 wp;void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}void fragment(){vec2 z=abs(fract(wp.xz)-.5);float l=smoothstep(.470,.492,max(z.x,z.y));ALBEDO=vec3(.95,.92,.80);ALPHA=l*.42;}")
 	var g := MeshInstance3D.new(); g.name = "Grid"; var p := PlaneMesh.new(); p.size = q.size; g.mesh = p; g.position = Vector3(q.get_center().x, 0.10, q.get_center().y); g.material_override = m; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false; n.add_child(g)
 ## Rows of young plants. One number in the material makes them all grow together.
 static func _plants(n: Node3D, k: String, q: Rect2, c: String) -> void:
 	var S = load("res://scripts/scenery.gd"); var look: Array = PLANTS[c]; var m: ShaderMaterial = S._blades("", "grass"); var r := RandomNumberGenerator.new(); r.seed = 77; var spots := []
-	m.shader.code = m.shader.code.replace("varying float t;", "uniform float grow=0.0;uniform vec4 young:source_color;uniform vec4 ripe:source_color;varying float t;").replace("{t=UV.y;", "{t=UV.y;VERTEX*=vec3(mix(.30,1.0,grow),mix(.10,1.0,grow),mix(.30,1.0,grow));").replace("float sw=smoothstep(.1,.9,snow)", "c=mix(young.rgb,ripe.rgb,smoothstep(.72,1.0,grow))*mix(.40,1.10,t)*mix(.8,1.15,k);float sw=smoothstep(.1,.9,snow)")
+	Web.shade(m.shader, m.shader.get_meta("raw").replace("varying float t;", "uniform float grow=0.0;uniform vec4 young:source_color;uniform vec4 ripe:source_color;varying float t;").replace("{t=UV.y;", "{t=UV.y;VERTEX*=vec3(mix(.30,1.0,grow),mix(.10,1.0,grow),mix(.30,1.0,grow));").replace("float sw=smoothstep(.1,.9,snow)", "c=mix(young.rgb,ripe.rgb,smoothstep(.72,1.0,grow))*mix(.40,1.10,t)*mix(.8,1.15,k);float sw=smoothstep(.1,.9,snow)"))
 	m.set_shader_parameter("young", look[5]); m.set_shader_parameter("ripe", look[6]); n.set_meta("mat", m)
 	if k == "terrace":
 		var part: float = clampf(look[4] / 5.0, 0.34, 0.85); for p in S.rows: if r.randf() < part: spots.append(p)

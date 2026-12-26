@@ -3,6 +3,7 @@ extends Node3D
 ## red footprints behind people who carry germs, and, in the health view, the risk in every pen and barn.
 const Ill = preload("res://scripts/illness.gd")
 const D = preload("res://scripts/data.gd")
+const Web = preload("res://scripts/web.gd")
 const MOST := 900
 const BEADS := 15
 const STAY := 14.0               # seconds a trail stays after a case is found
@@ -26,7 +27,7 @@ void fragment() {
 	ALBEDO = pow(COLOR.rgb, vec3(2.2)); ALPHA = a * COLOR.a;
 }"
 func _ready() -> void:
-	var sh := Shader.new(); sh.code = CODE; var m := ShaderMaterial.new(); m.shader = sh; var q := PlaneMesh.new(); q.size = Vector2(1, 1); q.material = m
+	var sh := Shader.new(); Web.shade(sh, CODE); var m := ShaderMaterial.new(); m.shader = sh; var q := PlaneMesh.new(); q.size = Vector2(1, 1); q.material = m
 	flat = _multi(q, MOST, true); var ball := SphereMesh.new(); ball.radius = 0.5; ball.height = 1.0; ball.radial_segments = 8; ball.rings = 4
 	var b := StandardMaterial3D.new(); b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; b.vertex_color_use_as_albedo = true; b.vertex_color_is_srgb = true; b.no_depth_test = true; ball.material = b; air = _multi(ball, MOST, false)
 func _multi(mesh: Mesh, most: int, custom: bool) -> MultiMesh:
